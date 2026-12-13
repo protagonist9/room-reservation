@@ -1,0 +1,16 @@
+target/
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.env
+*.log
+.DS_Store
+
+# Course handout, not ours to publish
+*.docx
+
+# Never commit accounts or tokens
+accounts.txt

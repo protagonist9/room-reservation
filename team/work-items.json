@@ -1,0 +1,137 @@
+[
+  {
+    "number": 1,
+    "id": "SRL-01",
+    "title": "SRL-01 Time slots and overlap rule",
+    "owner": "Rafet",
+    "reviewer": "Tarık",
+    "week": 1,
+    "body": "team/issues/SRL-01.md"
+  },
+  {
+    "number": 2,
+    "id": "SRL-02",
+    "title": "SRL-02 Room catalogue",
+    "owner": "Tarık",
+    "reviewer": "Mert",
+    "week": 1,
+    "body": "team/issues/SRL-02.md"
+  },
+  {
+    "number": 3,
+    "id": "SRL-03",
+    "title": "SRL-03 Opening hours and maximum duration",
+    "owner": "Mert",
+    "reviewer": "Sencer",
+    "week": 1,
+    "body": "team/issues/SRL-03.md"
+  },
+  {
+    "number": 4,
+    "id": "SRL-04",
+    "title": "SRL-04 Accounts and roles",
+    "owner": "Sencer",
+    "reviewer": "Ahmet",
+    "week": 1,
+    "body": "team/issues/SRL-04.md"
+  },
+  {
+    "number": 5,
+    "id": "SRL-05",
+    "title": "SRL-05 Reservation lifecycle",
+    "owner": "Ahmet",
+    "reviewer": "Rafet",
+    "week": 1,
+    "body": "team/issues/SRL-05.md"
+  },
+  {
+    "number": 6,
+    "id": "SRL-06",
+    "title": "SRL-06 Reserve a room, safe under simultaneous requests",
+    "owner": "Rafet",
+    "reviewer": "Mert",
+    "week": 2,
+    "body": "team/issues/SRL-06.md"
+  },
+  {
+    "number": 7,
+    "id": "SRL-07",
+    "title": "SRL-07 My reservations and cancellation",
+    "owner": "Tarık",
+    "reviewer": "Sencer",
+    "week": 2,
+    "body": "team/issues/SRL-07.md"
+  },
+  {
+    "number": 8,
+    "id": "SRL-08",
+    "title": "SRL-08 Availability",
+    "owner": "Mert",
+    "reviewer": "Ahmet",
+    "week": 2,
+    "body": "team/issues/SRL-08.md"
+  },
+  {
+    "number": 9,
+    "id": "SRL-09",
+    "title": "SRL-09 Administrator view",
+    "owner": "Sencer",
+    "reviewer": "Rafet",
+    "week": 2,
+    "body": "team/issues/SRL-09.md"
+  },
+  {
+    "number": 10,
+    "id": "SRL-10",
+    "title": "SRL-10 Container, test deployment and release pipeline",
+    "owner": "Ahmet",
+    "reviewer": "Tarık",
+    "week": 2,
+    "body": "team/issues/SRL-10.md"
+  },
+  {
+    "number": 11,
+    "id": "SRL-11",
+    "title": "SRL-11 Student booking quota (CR-001)",
+    "owner": "Rafet",
+    "reviewer": "Sencer",
+    "week": 3,
+    "body": "team/issues/SRL-11.md"
+  },
+  {
+    "number": 12,
+    "id": "SRL-12",
+    "title": "SRL-12 Student web page",
+    "owner": "Tarık",
+    "reviewer": "Ahmet",
+    "week": 3,
+    "body": "team/issues/SRL-12.md"
+  },
+  {
+    "number": 13,
+    "id": "SRL-13",
+    "title": "SRL-13 Laboratory approval (CR-002)",
+    "owner": "Mert",
+    "reviewer": "Rafet",
+    "week": 3,
+    "body": "team/issues/SRL-13.md"
+  },
+  {
+    "number": 14,
+    "id": "SRL-14",
+    "title": "SRL-14 Administrator web page",
+    "owner": "Sencer",
+    "reviewer": "Tarık",
+    "week": 3,
+    "body": "team/issues/SRL-14.md"
+  },
+  {
+    "number": 15,
+    "id": "SRL-15",
+    "title": "SRL-15 Acceptance tests, performance check and rollback guide",
+    "owner": "Ahmet",
+    "reviewer": "Mert",
+    "week": 3,
+    "body": "team/issues/SRL-15.md"
+  }
+]

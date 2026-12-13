@@ -1,0 +1,240 @@
+diff --git a/docs/srs/SRL-02-room-catalogue.md b/docs/srs/SRL-02-room-catalogue.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..13ca6226b2c384cf5f1593b777022fbb7ccdf72d
+--- /dev/null
++++ b/docs/srs/SRL-02-room-catalogue.md
+@@ -0,0 +1,15 @@
++# SRL-02 Room catalogue
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| SR-03 | The system shall list rooms with name, category (study room or laboratory), capacity and open/closed state, and shall filter them by category. | System / functional | Course brief, Topic 1 (resource availability) | Must | – | `RoomControllerTest` |
++
++**Rationale.** Students choose a room by type and size. The category also carries the approval rule planned in CR-002.
++
++**Assumption.** Rooms are created by database migration. Editing rooms on screen is deferred.
++
++## Acceptance criteria
++
++1. The list returns all rooms, ordered by name.
++2. `category=LABORATORY` returns laboratories only.
++3. An unknown category is refused with HTTP 400, not shown as an empty list.
+diff --git a/src/main/java/edu/campus/rooms/room/Room.java b/src/main/java/edu/campus/rooms/room/Room.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..e3db8cc0145043a3deca62b0e66ba3e5a28c1d82
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/room/Room.java
+@@ -0,0 +1,61 @@
++package edu.campus.rooms.room;
++
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.EnumType;
++import jakarta.persistence.Enumerated;
++import jakarta.persistence.GeneratedValue;
++import jakarta.persistence.GenerationType;
++import jakarta.persistence.Id;
++import jakarta.persistence.Table;
++
++@Entity
++@Table(name = "rooms")
++public class Room {
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.IDENTITY)
++    private Long id;
++
++    @Column(nullable = false)
++    private String name;
++
++    @Enumerated(EnumType.STRING)
++    @Column(nullable = false)
++    private RoomCategory category;
++
++    @Column(nullable = false)
++    private int capacity;
++
++    @Column(nullable = false)
++    private boolean active = true;
++
++    protected Room() {
++    }
++
++    public Room(String name, RoomCategory category, int capacity) {
++        this.name = name;
++        this.category = category;
++        this.capacity = capacity;
++    }
++
++    public Long getId() {
++        return id;
++    }
++
++    public String getName() {
++        return name;
++    }
++
++    public RoomCategory getCategory() {
++        return category;
++    }
++
++    public int getCapacity() {
++        return capacity;
++    }
++
++    public boolean isActive() {
++        return active;
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/room/RoomCategory.java b/src/main/java/edu/campus/rooms/room/RoomCategory.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..7c53c03ba7eaaf5acce31b94b759ed78a61dae9e
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/room/RoomCategory.java
+@@ -0,0 +1,6 @@
++package edu.campus.rooms.room;
++
++public enum RoomCategory {
++    STUDY_ROOM,
++    LABORATORY
++}
+diff --git a/src/main/java/edu/campus/rooms/room/RoomController.java b/src/main/java/edu/campus/rooms/room/RoomController.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..ef5c9a756980b892bd82f9e9a5acd47b5977da9c
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/room/RoomController.java
+@@ -0,0 +1,27 @@
++package edu.campus.rooms.room;
++
++import java.util.List;
++
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestParam;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++@RequestMapping("/api/rooms")
++class RoomController {
++
++    private final RoomRepository rooms;
++
++    RoomController(RoomRepository rooms) {
++        this.rooms = rooms;
++    }
++
++    @GetMapping
++    List<RoomView> list(@RequestParam(required = false) RoomCategory category) {
++        List<Room> found = category == null
++                ? rooms.findAllByOrderByNameAsc()
++                : rooms.findByCategoryOrderByNameAsc(category);
++        return found.stream().map(RoomView::from).toList();
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/room/RoomRepository.java b/src/main/java/edu/campus/rooms/room/RoomRepository.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..e30c1fb382cd48d7078fc55b2b511ea4b35915bf
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/room/RoomRepository.java
+@@ -0,0 +1,12 @@
++package edu.campus.rooms.room;
++
++import java.util.List;
++
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface RoomRepository extends JpaRepository<Room, Long> {
++
++    List<Room> findAllByOrderByNameAsc();
++
++    List<Room> findByCategoryOrderByNameAsc(RoomCategory category);
++}
+diff --git a/src/main/java/edu/campus/rooms/room/RoomView.java b/src/main/java/edu/campus/rooms/room/RoomView.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..9a96580dff7344f719e51ab2ed7386aa9b771996
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/room/RoomView.java
+@@ -0,0 +1,8 @@
++package edu.campus.rooms.room;
++
++public record RoomView(Long id, String name, RoomCategory category, int capacity, boolean active) {
++
++    public static RoomView from(Room room) {
++        return new RoomView(room.getId(), room.getName(), room.getCategory(), room.getCapacity(), room.isActive());
++    }
++}
+diff --git a/src/main/resources/db/migration/V1__rooms.sql b/src/main/resources/db/migration/V1__rooms.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..b3de82f24c484859f45b2627f739fd622deb0ccd
+--- /dev/null
++++ b/src/main/resources/db/migration/V1__rooms.sql
+@@ -0,0 +1,15 @@
++create table rooms (
++    id       bigint generated by default as identity primary key,
++    name     varchar(80) not null unique,
++    category varchar(20) not null,
++    capacity integer     not null check (capacity > 0),
++    active   boolean     not null default true
++);
++
++-- Synthetic rooms.
++insert into rooms (name, category, capacity) values
++    ('Study Room A', 'STUDY_ROOM', 4),
++    ('Study Room B', 'STUDY_ROOM', 6),
++    ('Study Room C', 'STUDY_ROOM', 8),
++    ('Electronics Lab', 'LABORATORY', 20),
++    ('Chemistry Lab', 'LABORATORY', 16);
+diff --git a/src/test/java/edu/campus/rooms/room/RoomControllerTest.java b/src/test/java/edu/campus/rooms/room/RoomControllerTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..761c7327ce0634a93ce24e21515108ef441ca12a
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/room/RoomControllerTest.java
+@@ -0,0 +1,48 @@
++package edu.campus.rooms.room;
++
++import static org.hamcrest.Matchers.contains;
++import static org.hamcrest.Matchers.hasSize;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
++import org.springframework.security.test.context.support.WithMockUser;
++import org.springframework.test.web.servlet.MockMvc;
++
++/** Integration test: HTTP, JPA mapping and the V1 migration together. */
++@SpringBootTest
++@AutoConfigureMockMvc
++@WithMockUser("student1")
++class RoomControllerTest {
++
++    @Autowired
++    MockMvc mvc;
++
++    @Test
++    void listsAllRoomsByName() throws Exception {
++        mvc.perform(get("/api/rooms"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$", hasSize(5)))
++                .andExpect(jsonPath("$[0].name").value("Chemistry Lab"))
++                .andExpect(jsonPath("$[0].category").value("LABORATORY"))
++                .andExpect(jsonPath("$[0].capacity").value(16))
++                .andExpect(jsonPath("$[0].active").value(true));
++    }
++
++    @Test
++    void filtersByCategory() throws Exception {
++        mvc.perform(get("/api/rooms").param("category", "LABORATORY"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$[*].name", contains("Chemistry Lab", "Electronics Lab")));
++    }
++
++    @Test
++    void rejectsAnUnknownCategory() throws Exception {
++        mvc.perform(get("/api/rooms").param("category", "POOL"))
++                .andExpect(status().isBadRequest());
++    }
++}

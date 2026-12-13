@@ -1,0 +1,245 @@
+diff --git a/docs/srs/SRL-14-administrator-page.md b/docs/srs/SRL-14-administrator-page.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..5728747fffbe6088c0f725363931c5562e4a82d8
+--- /dev/null
++++ b/docs/srs/SRL-14-administrator-page.md
+@@ -0,0 +1,28 @@
++# SRL-14 Administrator page
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| UR-04, UR-06 | See SRL-09 and SRL-13. This page makes them usable without API tools. | User / functional | Course brief, Topic 1 | Must | – | `ClosedRoomTest` and the client walkthrough |
++| SR-12 | Second half: a closed room refuses new reservations and shows no free time. Existing reservations stay. | System / functional | Derived from UR-04 | Must | SR-09, SR-11 | `ClosedRoomTest` |
++
++**Blocked by SRL-13.** The waiting list needs its API. Merge SRL-13 first.
++
++## Scenario: a laboratory goes out of service
++
++**Initial state.** Student 1 has reserved a room for tomorrow.
++**Normal flow.** The administrator closes the room. Nobody can make a new reservation there, and the availability list is empty.
++**Exception.** A student who still has the old page open and submits gets "This room is closed for reservations."
++**Concurrent activity.** A booking sent at the same moment may still succeed if it got the room first. The administrator sees it in the list.
++**Final state.** Student 1's reservation is still there. The administrator decides whether to cancel it.
++
++## Client walkthrough
++
++Let the client, or the person playing the client, do these steps. Write down the date, who took part and what they said.
++
++1. Find tomorrow's reservations for one room.
++2. Approve one laboratory request and reject another.
++3. Close a room and reopen it.
++
++| Date | Participant and role | Finding | Decision |
++|---|---|---|---|
++| | | | |
+diff --git a/src/main/resources/static/admin.html b/src/main/resources/static/admin.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..b1e1e71dd1259f8ae8e2abfdf66fee74c8879b80
+--- /dev/null
++++ b/src/main/resources/static/admin.html
+@@ -0,0 +1,51 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <title>Administration</title>
++  <link rel="stylesheet" href="styles.css">
++</head>
++<body>
++  <header>
++    <h1>Administration</h1>
++    <a href="/">Reserve a room</a>
++    <button type="button" id="sign-out">Sign out</button>
++  </header>
++  <main>
++    <p id="message" role="status"></p>
++
++    <section>
++      <h2>Laboratory requests waiting for a decision</h2>
++      <table>
++        <thead><tr><th>Room</th><th>Date</th><th>Time</th><th>Student</th><th></th></tr></thead>
++        <tbody id="waiting"></tbody>
++      </table>
++      <p id="none-waiting" hidden>Nothing is waiting.</p>
++    </section>
++
++    <section>
++      <h2>Reservations</h2>
++      <form id="filter">
++        <label>Date <input id="date" type="date" required></label>
++        <label>Room <select id="room"><option value="">All rooms</option></select></label>
++      </form>
++      <table>
++        <thead><tr><th>Room</th><th>Time</th><th>Student</th><th>Status</th><th></th></tr></thead>
++        <tbody id="reservations"></tbody>
++      </table>
++      <p id="none" hidden>No reservations on this day.</p>
++    </section>
++
++    <section>
++      <h2>Rooms</h2>
++      <table>
++        <thead><tr><th>Room</th><th>Seats</th><th>State</th><th></th></tr></thead>
++        <tbody id="rooms"></tbody>
++      </table>
++    </section>
++  </main>
++  <script src="api.js"></script>
++  <script src="admin.js"></script>
++</body>
++</html>
+diff --git a/src/main/resources/static/admin.js b/src/main/resources/static/admin.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e91049d7e31ecde433a248430da617a1c47d8550
+--- /dev/null
++++ b/src/main/resources/static/admin.js
+@@ -0,0 +1,67 @@
++const field = id => document.getElementById(id);
++const roomNames = new Map();
++
++const period = r => `${time(r.startsAt)}–${time(r.endsAt)}`;
++const post = (label, path, done) => button(label, () => attempt(async () => {
++  await api(path, { method: 'POST' });
++  return done;
++}));
++
++async function loadRooms() {
++  const rooms = await api('/api/rooms');
++  for (const room of rooms) {
++    if (!roomNames.has(room.id)) field('room').append(new Option(room.name, room.id));
++    roomNames.set(room.id, room.name);
++  }
++  field('rooms').replaceChildren(...rooms.map(room => row(
++    room.name, String(room.capacity), room.active ? 'Open' : 'Closed',
++    room.active
++      ? post('Close', `/api/admin/rooms/${room.id}/close`, `${room.name} is closed for new reservations.`)
++      : post('Reopen', `/api/admin/rooms/${room.id}/reopen`, `${room.name} is open again.`))));
++}
++
++async function loadWaiting() {
++  const waiting = await api('/api/admin/approvals');
++  field('waiting').replaceChildren(...waiting.map(r => {
++    const actions = document.createDocumentFragment();
++    actions.append(
++      post('Approve', `/api/admin/approvals/${r.id}/approve`, 'Request approved.'), ' ',
++      post('Reject', `/api/admin/approvals/${r.id}/reject`, 'Request rejected.'));
++    return row(roomNames.get(r.roomId), day(r.startsAt), period(r), r.username, actions);
++  }));
++  field('none-waiting').hidden = waiting.length > 0;
++}
++
++async function loadReservations() {
++  if (!field('date').value) return;
++  const query = new URLSearchParams({ date: field('date').value });
++  if (field('room').value) query.set('roomId', field('room').value);
++  const found = await api(`/api/admin/reservations?${query}`);
++  field('reservations').replaceChildren(...found.map(r => {
++    const open = r.status === 'CONFIRMED' || r.status === 'PENDING';
++    return row(roomNames.get(r.roomId), period(r), r.username, statusLabel(r.status),
++      open ? post('Cancel', `/api/reservations/${r.id}/cancel`, 'Reservation cancelled.') : '');
++  }));
++  field('none').hidden = found.length > 0;
++}
++
++async function refresh() {
++  await loadRooms();
++  await Promise.all([loadWaiting(), loadReservations()]);
++}
++
++async function attempt(action) {
++  try {
++    showMessage(await action(), true);
++  } catch (error) {
++    showMessage(error.message, false);
++  }
++  await refresh();
++}
++
++field('filter').addEventListener('submit', event => event.preventDefault());
++field('filter').addEventListener('change', loadReservations);
++field('sign-out').addEventListener('click', signOut);
++
++field('date').value = new Date().toLocaleDateString('sv'); // sv gives yyyy-mm-dd
++refresh().catch(error => showMessage(error.message, false));
+diff --git a/src/test/java/edu/campus/rooms/admin/ClosedRoomTest.java b/src/test/java/edu/campus/rooms/admin/ClosedRoomTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d05e30c0f1c830b25616d461b42fcb669935b47
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/admin/ClosedRoomTest.java
+@@ -0,0 +1,75 @@
++package edu.campus.rooms.admin;
++
++import static edu.campus.rooms.shared.FixedClockConfig.NOW;
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
++import org.springframework.context.annotation.Import;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.transaction.annotation.Transactional;
++
++import edu.campus.rooms.availability.AvailabilityService;
++import edu.campus.rooms.booking.BookingService;
++import edu.campus.rooms.reservation.Reservation;
++import edu.campus.rooms.reservation.ReservationStatus;
++import edu.campus.rooms.reservation.TimeSlot;
++import edu.campus.rooms.room.RoomCategory;
++import edu.campus.rooms.room.RoomRepository;
++import edu.campus.rooms.shared.BusinessRuleException;
++import edu.campus.rooms.shared.FixedClockConfig;
++
++/** Closing a room, seen from the parts of the system that depend on it. */
++@SpringBootTest
++@AutoConfigureMockMvc
++@Import(FixedClockConfig.class)
++@Transactional
++class ClosedRoomTest {
++
++    private static final TimeSlot SLOT = new TimeSlot(NOW.plusDays(1), NOW.plusDays(1).plusHours(1));
++    private static final TimeSlot LATER = new TimeSlot(SLOT.end(), SLOT.end().plusHours(1));
++
++    @Autowired
++    MockMvc mvc;
++
++    @Autowired
++    AdminService admin;
++
++    @Autowired
++    BookingService bookings;
++
++    @Autowired
++    AvailabilityService availability;
++
++    @Autowired
++    RoomRepository rooms;
++
++    @Test
++    void aClosedRoomRefusesNewReservationsButKeepsExistingOnes() {
++        Long room = rooms.findByCategoryOrderByNameAsc(RoomCategory.STUDY_ROOM).getFirst().getId();
++        Reservation existing = bookings.book(room, "student1", SLOT);
++
++        admin.closeRoom(room);
++
++        assertThatThrownBy(() -> bookings.book(room, "student2", LATER))
++                .isInstanceOfSatisfying(BusinessRuleException.class,
++                        e -> assertThat(e.code()).isEqualTo("ROOM_CLOSED"));
++        assertThat(availability.freeSlots(room, LATER.start().toLocalDate())).isEmpty();
++        assertThat(existing.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
++
++        admin.reopenRoom(room);
++        assertThat(bookings.book(room, "student2", LATER).getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
++    }
++
++    @Test
++    void onlyAdministratorsCanOpenTheAdminPage() throws Exception {
++        mvc.perform(get("/admin.html").with(user("admin").roles("ADMIN"))).andExpect(status().isOk());
++        mvc.perform(get("/admin.html").with(user("student1").roles("STUDENT"))).andExpect(status().isForbidden());
++    }
++}

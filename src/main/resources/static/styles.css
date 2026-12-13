@@ -1,0 +1,23 @@
+:root { --ink: #1d2733; --muted: #5d6b7a; --line: #d5dde5; --accent: #1f5f8b; --bad: #a12b2b; --good: #22693c; --wait: #8a5a00; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: #f5f7f9; }
+header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: .9rem 1.5rem; background: var(--accent); color: #fff; }
+header h1 { font-size: 1.15rem; margin: 0; flex: 1; }
+header a { color: #fff; }
+main { max-width: 62rem; margin: 1.5rem auto; padding: 0 1rem; display: grid; gap: 1.5rem; }
+section { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1.25rem; overflow-x: auto; }
+h2 { margin: 0 0 1rem; font-size: 1.1rem; }
+form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+label { display: grid; gap: .25rem; font-size: .9rem; color: var(--muted); }
+input, select, button { font: inherit; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink); }
+button { cursor: pointer; border-color: var(--accent); color: var(--accent); }
+button.primary { background: var(--accent); color: #fff; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #8fc3e6; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line); }
+#message { min-height: 1.5rem; margin: 0; font-weight: 600; }
+#message.bad { color: var(--bad); }
+#message.good { color: var(--good); }
+.status-CONFIRMED { color: var(--good); }
+.status-PENDING { color: var(--wait); }
+.status-CANCELLED, .status-REJECTED { color: var(--muted); }

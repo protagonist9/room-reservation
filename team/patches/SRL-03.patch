@@ -1,0 +1,153 @@
+diff --git a/docs/srs/SRL-03-opening-hours-and-duration.md b/docs/srs/SRL-03-opening-hours-and-duration.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..783e018da6259a783cd29014d7a41a8783b89566
+--- /dev/null
++++ b/docs/srs/SRL-03-opening-hours-and-duration.md
+@@ -0,0 +1,20 @@
++# SRL-03 Opening hours and maximum duration
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| SR-04 | The system shall accept a reservation only if it starts at or after 08:00 and ends at or before 22:00 on the same day. | System / functional, domain rule | Course brief, Topic 1 (opening hours) | Must | SR-01 | `BookingPolicyTest` |
++| SR-05 | The system shall reject a reservation longer than 3 hours. | System / functional, domain rule | Course brief, Topic 1 (maximum duration) | Must | SR-01 | `BookingPolicyTest` |
++| SR-06 | The system shall reject a reservation whose start has already passed. | System / functional | Team analysis | Must | – | `BookingPolicyTest` |
++
++**Assumption.** 08:00, 22:00 and 3 hours are our proposal. They are settings (`booking.opens-at`, `booking.closes-at`, `booking.max-duration`), so the client can change them without a code change.
++
++## Decision table
++
++Checks run left to right and the first failure is reported.
++
++| Start not in the past | Inside opening hours, same day | At most 3 h | Outcome |
++|---|---|---|---|
++| No | any | any | `START_IN_PAST` |
++| Yes | No | any | `OUTSIDE_OPENING_HOURS` |
++| Yes | Yes | No | `DURATION_TOO_LONG` |
++| Yes | Yes | Yes | Accepted by this policy; the overlap check follows |
+diff --git a/src/main/java/edu/campus/rooms/booking/BookingPolicy.java b/src/main/java/edu/campus/rooms/booking/BookingPolicy.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..a82aa72f793d759c4e88cbc87f46f583caa8ab45
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/booking/BookingPolicy.java
+@@ -0,0 +1,39 @@
++package edu.campus.rooms.booking;
++
++import java.time.Clock;
++import java.time.Duration;
++import java.time.LocalDateTime;
++
++import org.springframework.stereotype.Component;
++
++import edu.campus.rooms.shared.BusinessRuleException;
++
++/** Rules that need only the requested times, not other reservations. */
++@Component
++public class BookingPolicy {
++
++    private final BookingProperties properties;
++    private final Clock clock;
++
++    public BookingPolicy(BookingProperties properties, Clock clock) {
++        this.properties = properties;
++        this.clock = clock;
++    }
++
++    public void check(LocalDateTime start, LocalDateTime end) {
++        if (start.isBefore(LocalDateTime.now(clock))) {
++            throw BusinessRuleException.invalid("START_IN_PAST", "The start time has already passed.");
++        }
++        boolean sameDay = start.toLocalDate().equals(end.toLocalDate());
++        if (!sameDay
++                || start.toLocalTime().isBefore(properties.opensAt())
++                || end.toLocalTime().isAfter(properties.closesAt())) {
++            throw BusinessRuleException.invalid("OUTSIDE_OPENING_HOURS",
++                    "Rooms are open from %s to %s.".formatted(properties.opensAt(), properties.closesAt()));
++        }
++        if (Duration.between(start, end).compareTo(properties.maxDuration()) > 0) {
++            throw BusinessRuleException.invalid("DURATION_TOO_LONG",
++                    "A reservation can last at most %d minutes.".formatted(properties.maxDuration().toMinutes()));
++        }
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/booking/BookingProperties.java b/src/main/java/edu/campus/rooms/booking/BookingProperties.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..3f39e6bd2e544ffef744ce9d3851e631a9052c62
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/booking/BookingProperties.java
+@@ -0,0 +1,14 @@
++package edu.campus.rooms.booking;
++
++import java.time.Duration;
++import java.time.LocalTime;
++
++import org.springframework.boot.context.properties.ConfigurationProperties;
++import org.springframework.boot.context.properties.bind.DefaultValue;
++
++@ConfigurationProperties("booking")
++public record BookingProperties(
++        @DefaultValue("08:00") LocalTime opensAt,
++        @DefaultValue("22:00") LocalTime closesAt,
++        @DefaultValue("3h") Duration maxDuration) {
++}
+diff --git a/src/test/java/edu/campus/rooms/booking/BookingPolicyTest.java b/src/test/java/edu/campus/rooms/booking/BookingPolicyTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..e5c79db1da765a5d76a95ef7bfc87a9b2be5b1e1
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/booking/BookingPolicyTest.java
+@@ -0,0 +1,56 @@
++package edu.campus.rooms.booking;
++
++import static edu.campus.rooms.shared.FixedClockConfig.NOW;
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatCode;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++import java.time.Duration;
++import java.time.LocalDateTime;
++import java.time.LocalTime;
++
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.CsvSource;
++
++import edu.campus.rooms.shared.BusinessRuleException;
++import edu.campus.rooms.shared.FixedClockConfig;
++
++class BookingPolicyTest {
++
++    private final BookingPolicy policy = new BookingPolicy(
++            new BookingProperties(LocalTime.of(8, 0), LocalTime.of(22, 0), Duration.ofHours(3)),
++            FixedClockConfig.fixedClock());
++
++    private void check(String start, String end) {
++        policy.check(LocalDateTime.parse(start), LocalDateTime.parse(end));
++    }
++
++    @ParameterizedTest
++    @CsvSource({
++            "2027-03-02T08:00, 2027-03-02T09:00",  // starts exactly at opening
++            "2027-03-02T21:00, 2027-03-02T22:00",  // ends exactly at closing
++            "2027-03-02T10:00, 2027-03-02T13:00"   // exactly the maximum duration
++    })
++    void acceptsTheExactBoundaries(String start, String end) {
++        assertThatCode(() -> check(start, end)).doesNotThrowAnyException();
++    }
++
++    @ParameterizedTest
++    @CsvSource({
++            "2027-03-02T07:59, 2027-03-02T09:00, OUTSIDE_OPENING_HOURS",
++            "2027-03-02T21:00, 2027-03-02T22:01, OUTSIDE_OPENING_HOURS",
++            "2027-03-02T21:00, 2027-03-03T09:00, OUTSIDE_OPENING_HOURS",
++            "2027-03-02T10:00, 2027-03-02T13:01, DURATION_TOO_LONG",
++            "2027-03-01T08:59, 2027-03-01T10:00, START_IN_PAST"
++    })
++    void rejectsOneMinuteBeyondEachBoundary(String start, String end, String code) {
++        assertThatThrownBy(() -> check(start, end))
++                .isInstanceOfSatisfying(BusinessRuleException.class, e -> assertThat(e.code()).isEqualTo(code));
++    }
++
++    @Test
++    void acceptsAStartAtThisVeryMoment() {
++        assertThatCode(() -> policy.check(NOW, NOW.plusHours(1))).doesNotThrowAnyException();
++    }
++}

@@ -1,0 +1,438 @@
+diff --git a/docs/srs/SRL-13-laboratory-approval.md b/docs/srs/SRL-13-laboratory-approval.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..ae83cc874d52c189b6fc541e33e14607f05c5e7d
+--- /dev/null
++++ b/docs/srs/SRL-13-laboratory-approval.md
+@@ -0,0 +1,60 @@
++# SRL-13 Laboratory approval (CR-002)
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| UR-06 | An administrator shall be able to approve or reject laboratory requests. | User / functional | CR-002, from the change challenge in the course brief | Should | UR-04 | `ApprovalTest` |
++| SR-14 | The system shall store a laboratory reservation as pending, keep its slot occupied, and confirm or reject it only by an administrator's decision. | System / functional, domain rule | CR-002 | Should | SR-03, SR-08, SR-09 | `ApprovalTest`, `BookingServiceTest` |
++
++## What changes
++
++| | Before | After |
++|---|---|---|
++| Criterion | A free laboratory is confirmed at once | A free laboratory becomes pending until an administrator decides |
++| Test | `confirmsALaboratoryImmediately` | **Replaced** by `aLaboratoryWaitsForApprovalButHoldsTheSlot`, because the old behavior is no longer wanted |
++| Code | `BookingService` always confirms | `BookingService` asks the room category; `ApprovalService` is new |
++| Database | – | `V5` adds two empty columns, existing rows stay valid |
++| Unchanged | Study rooms | Still confirmed at once, checked by `confirmsAFreeStudyRoom` |
++
++## State diagram, after CR-002
++
++Replaces the baseline diagram in SRL-05.
++
++```mermaid
++stateDiagram-v2
++    [*] --> Confirmed: reserve a study room
++    [*] --> Pending: request a laboratory
++    Pending --> Confirmed: administrator approves
++    Pending --> Rejected: administrator rejects
++    Pending --> Cancelled: cancel, before the start
++    Confirmed --> Cancelled: cancel, before the start
++    Rejected --> [*]
++    Cancelled --> [*]
++    Confirmed --> [*]: end time passes
++```
++
++## Sequence: request and decision
++
++```mermaid
++sequenceDiagram
++    actor S as Student
++    actor A as Administrator
++    participant API
++    participant DB as Database
++    S->>API: reserve Chemistry Lab
++    API->>DB: save as PENDING
++    API-->>S: 201, PENDING
++    A->>API: GET approvals
++    API-->>A: waiting requests
++    alt approved
++        A->>API: approve
++        API->>DB: CONFIRMED, decided by admin
++    else rejected
++        A->>API: reject
++        API->>DB: REJECTED, the slot is free again
++    else already decided or withdrawn
++        A->>API: approve
++        API-->>A: 409 NOT_PENDING
++    end
++```
++
++**Decision to confirm with the client.** A pending request blocks the slot. The alternative, letting several students wait for one slot, would need a rule for choosing between them.
+diff --git a/src/main/java/edu/campus/rooms/approval/ApprovalController.java b/src/main/java/edu/campus/rooms/approval/ApprovalController.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..abc7d7433c1d91896ad562ebc9db47a079ed5e50
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/approval/ApprovalController.java
+@@ -0,0 +1,39 @@
++package edu.campus.rooms.approval;
++
++import java.security.Principal;
++import java.util.List;
++
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++import edu.campus.rooms.reservation.ReservationView;
++
++/** SecurityConfig limits everything under /api/admin to administrators. */
++@RestController
++@RequestMapping("/api/admin/approvals")
++class ApprovalController {
++
++    private final ApprovalService approvals;
++
++    ApprovalController(ApprovalService approvals) {
++        this.approvals = approvals;
++    }
++
++    @GetMapping
++    List<ReservationView> waiting() {
++        return approvals.waiting().stream().map(ReservationView::from).toList();
++    }
++
++    @PostMapping("/{id}/approve")
++    ReservationView approve(@PathVariable Long id, Principal admin) {
++        return ReservationView.from(approvals.approve(id, admin.getName()));
++    }
++
++    @PostMapping("/{id}/reject")
++    ReservationView reject(@PathVariable Long id, Principal admin) {
++        return ReservationView.from(approvals.reject(id, admin.getName()));
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/approval/ApprovalService.java b/src/main/java/edu/campus/rooms/approval/ApprovalService.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca691f39b5b9e582c0786fc7cc3a2d1dfc36313e
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/approval/ApprovalService.java
+@@ -0,0 +1,51 @@
++package edu.campus.rooms.approval;
++
++import java.time.Clock;
++import java.time.LocalDateTime;
++import java.util.List;
++
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++import edu.campus.rooms.reservation.Reservation;
++import edu.campus.rooms.reservation.ReservationRepository;
++import edu.campus.rooms.reservation.ReservationStatus;
++import edu.campus.rooms.shared.BusinessRuleException;
++
++/** CR-002: an administrator decides about laboratory requests. */
++@Service
++public class ApprovalService {
++
++    private final ReservationRepository reservations;
++    private final Clock clock;
++
++    public ApprovalService(ReservationRepository reservations, Clock clock) {
++        this.reservations = reservations;
++        this.clock = clock;
++    }
++
++    @Transactional(readOnly = true)
++    public List<Reservation> waiting() {
++        return reservations.findByStatusOrderByStartsAtAscIdAsc(ReservationStatus.PENDING);
++    }
++
++    @Transactional
++    public Reservation approve(Long id, String admin) {
++        Reservation reservation = reservation(id);
++        reservation.approve(admin, LocalDateTime.now(clock));
++        return reservation;
++    }
++
++    @Transactional
++    public Reservation reject(Long id, String admin) {
++        Reservation reservation = reservation(id);
++        reservation.reject(admin, LocalDateTime.now(clock));
++        return reservation;
++    }
++
++    private Reservation reservation(Long id) {
++        return reservations.findById(id)
++                .orElseThrow(() -> BusinessRuleException.notFound("RESERVATION_NOT_FOUND",
++                        "There is no such reservation."));
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/booking/BookingService.java b/src/main/java/edu/campus/rooms/booking/BookingService.java
+index 4b8264bba04e21ab3cb26094319e1642f45b236e..d87176d4eb35380728422f7bd5c536b84ab387a8 100644
+--- a/src/main/java/edu/campus/rooms/booking/BookingService.java
++++ b/src/main/java/edu/campus/rooms/booking/BookingService.java
+@@ -49,6 +49,8 @@ public class BookingService {
+         }
+ 
+         LocalDateTime now = LocalDateTime.now(clock);
+-        return reservations.save(Reservation.confirmed(roomId, username, slot.start(), slot.end(), now));
++        return reservations.save(room.getCategory().isApprovalRequired()
++                ? Reservation.pending(roomId, username, slot.start(), slot.end(), now)
++                : Reservation.confirmed(roomId, username, slot.start(), slot.end(), now));
+     }
+ }
+diff --git a/src/main/java/edu/campus/rooms/reservation/Reservation.java b/src/main/java/edu/campus/rooms/reservation/Reservation.java
+index cd3ce523647d4fe32405f43145fcf00a6fdeeb99..60d2c89b30a9fe2bdf28b817c60956ba8f188053 100644
+--- a/src/main/java/edu/campus/rooms/reservation/Reservation.java
++++ b/src/main/java/edu/campus/rooms/reservation/Reservation.java
+@@ -45,6 +45,10 @@ public class Reservation {
+ 
+     private LocalDateTime cancelledAt;
+ 
++    private String decidedBy;
++
++    private LocalDateTime decidedAt;
++
+     @Version
+     private long version;
+ 
+@@ -66,6 +70,28 @@ public class Reservation {
+         return new Reservation(roomId, username, startsAt, endsAt, ReservationStatus.CONFIRMED, createdAt);
+     }
+ 
++    public static Reservation pending(Long roomId, String username, LocalDateTime startsAt, LocalDateTime endsAt,
++            LocalDateTime createdAt) {
++        return new Reservation(roomId, username, startsAt, endsAt, ReservationStatus.PENDING, createdAt);
++    }
++
++    public void approve(String decidedBy, LocalDateTime now) {
++        decide(ReservationStatus.CONFIRMED, decidedBy, now);
++    }
++
++    public void reject(String decidedBy, LocalDateTime now) {
++        decide(ReservationStatus.REJECTED, decidedBy, now);
++    }
++
++    private void decide(ReservationStatus decision, String decidedBy, LocalDateTime now) {
++        if (status != ReservationStatus.PENDING) {
++            throw BusinessRuleException.conflict("NOT_PENDING", "This reservation is not waiting for approval.");
++        }
++        this.status = decision;
++        this.decidedBy = decidedBy;
++        this.decidedAt = now;
++    }
++
+     public void cancel(String cancelledBy, LocalDateTime now) {
+         if (!status.isActive()) {
+             throw BusinessRuleException.conflict("NOT_ACTIVE", "This reservation is already closed.");
+@@ -109,4 +135,12 @@ public class Reservation {
+     public LocalDateTime getCancelledAt() {
+         return cancelledAt;
+     }
++
++    public String getDecidedBy() {
++        return decidedBy;
++    }
++
++    public LocalDateTime getDecidedAt() {
++        return decidedAt;
++    }
+ }
+diff --git a/src/main/java/edu/campus/rooms/reservation/ReservationRepository.java b/src/main/java/edu/campus/rooms/reservation/ReservationRepository.java
+index 73f0a3aab0e420f0ac4238aacea7a63fc1caac31..369c45312bceddb89824dd8dd3be801a149fec5b 100644
+--- a/src/main/java/edu/campus/rooms/reservation/ReservationRepository.java
++++ b/src/main/java/edu/campus/rooms/reservation/ReservationRepository.java
+@@ -23,4 +23,6 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long>
+ 
+     List<Reservation> findByStartsAtGreaterThanEqualAndStartsAtLessThanOrderByStartsAtAscIdAsc(
+             LocalDateTime from, LocalDateTime to);
++
++    List<Reservation> findByStatusOrderByStartsAtAscIdAsc(ReservationStatus status);
+ }
+diff --git a/src/main/java/edu/campus/rooms/reservation/ReservationStatus.java b/src/main/java/edu/campus/rooms/reservation/ReservationStatus.java
+index 234b59b0f98340ab68f0c23d096a500af43434c3..4a79fe51cf384d560f66741416ab6031711b78f9 100644
+--- a/src/main/java/edu/campus/rooms/reservation/ReservationStatus.java
++++ b/src/main/java/edu/campus/rooms/reservation/ReservationStatus.java
+@@ -4,12 +4,14 @@ import java.util.EnumSet;
+ import java.util.Set;
+ 
+ public enum ReservationStatus {
++    PENDING,
+     CONFIRMED,
++    REJECTED,
+     CANCELLED;
+ 
+-    /** Statuses that keep the room occupied. */
++    /** Statuses that keep the room occupied. A pending request holds its slot. */
+     public static Set<ReservationStatus> active() {
+-        return EnumSet.of(CONFIRMED);
++        return EnumSet.of(PENDING, CONFIRMED);
+     }
+ 
+     public boolean isActive() {
+diff --git a/src/main/java/edu/campus/rooms/room/RoomCategory.java b/src/main/java/edu/campus/rooms/room/RoomCategory.java
+index 7c53c03ba7eaaf5acce31b94b759ed78a61dae9e..788af0dd4dfeabc52853784952b29b0655df2a34 100644
+--- a/src/main/java/edu/campus/rooms/room/RoomCategory.java
++++ b/src/main/java/edu/campus/rooms/room/RoomCategory.java
+@@ -1,6 +1,16 @@
+ package edu.campus.rooms.room;
+ 
+ public enum RoomCategory {
+-    STUDY_ROOM,
+-    LABORATORY
++    STUDY_ROOM(false),
++    LABORATORY(true);
++
++    private final boolean approvalRequired;
++
++    RoomCategory(boolean approvalRequired) {
++        this.approvalRequired = approvalRequired;
++    }
++
++    public boolean isApprovalRequired() {
++        return approvalRequired;
++    }
+ }
+diff --git a/src/main/resources/db/migration/V5__laboratory_approval.sql b/src/main/resources/db/migration/V5__laboratory_approval.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..37fd27fda3825ece5796ba2359085a4eabdfb185
+--- /dev/null
++++ b/src/main/resources/db/migration/V5__laboratory_approval.sql
+@@ -0,0 +1,3 @@
++-- Only adds columns, so the previous release can still run on this schema.
++alter table reservations add column decided_by varchar(40);
++alter table reservations add column decided_at timestamp;
+diff --git a/src/test/java/edu/campus/rooms/approval/ApprovalTest.java b/src/test/java/edu/campus/rooms/approval/ApprovalTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..53b9f7890fe91ad5a6d54823f488d87c2f28d596
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/approval/ApprovalTest.java
+@@ -0,0 +1,109 @@
++package edu.campus.rooms.approval;
++
++import static edu.campus.rooms.shared.FixedClockConfig.NOW;
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.hamcrest.Matchers.hasSize;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
++import org.springframework.context.annotation.Import;
++import org.springframework.security.test.context.support.WithMockUser;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.test.web.servlet.ResultActions;
++import org.springframework.transaction.annotation.Transactional;
++
++import edu.campus.rooms.booking.BookingService;
++import edu.campus.rooms.reservation.Reservation;
++import edu.campus.rooms.reservation.ReservationStatus;
++import edu.campus.rooms.reservation.TimeSlot;
++import edu.campus.rooms.room.RoomCategory;
++import edu.campus.rooms.room.RoomRepository;
++import edu.campus.rooms.shared.FixedClockConfig;
++
++@SpringBootTest
++@AutoConfigureMockMvc
++@Import(FixedClockConfig.class)
++@Transactional
++@WithMockUser(username = "admin", roles = "ADMIN")
++class ApprovalTest {
++
++    private static final TimeSlot SLOT = new TimeSlot(NOW.plusDays(1), NOW.plusDays(1).plusHours(1));
++
++    @Autowired
++    MockMvc mvc;
++
++    @Autowired
++    BookingService bookings;
++
++    @Autowired
++    RoomRepository rooms;
++
++    private Long lab;
++    private Reservation request;
++
++    @BeforeEach
++    void aStudentRequestsALaboratory() {
++        lab = rooms.findByCategoryOrderByNameAsc(RoomCategory.LABORATORY).getFirst().getId();
++        request = bookings.book(lab, "student1", SLOT);
++    }
++
++    private ResultActions decide(String decision) throws Exception {
++        return mvc.perform(post("/api/admin/approvals/{id}/" + decision, request.getId()).with(csrf()));
++    }
++
++    @Test
++    void approvingConfirmsTheRequestAndRecordsWhoDecided() throws Exception {
++        mvc.perform(get("/api/admin/approvals")).andExpect(jsonPath("$", hasSize(1)));
++
++        decide("approve").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
++
++        assertThat(request.getDecidedBy()).isEqualTo("admin");
++        assertThat(request.getDecidedAt()).isEqualTo(NOW);
++        mvc.perform(get("/api/admin/approvals")).andExpect(jsonPath("$", hasSize(0)));
++    }
++
++    @Test
++    void rejectingFreesTheSlotForOthers() throws Exception {
++        decide("reject").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
++
++        assertThat(bookings.book(lab, "student2", SLOT).getStatus()).isEqualTo(ReservationStatus.PENDING);
++    }
++
++    @Test
++    void aDecisionIsFinal() throws Exception {
++        decide("reject");
++
++        decide("approve").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NOT_PENDING"));
++        assertThat(request.getStatus()).isEqualTo(ReservationStatus.REJECTED);
++    }
++
++    @Test
++    void theStudentCanWithdrawAPendingRequest() throws Exception {
++        request.cancel("student1", NOW);
++
++        decide("approve").andExpect(status().isConflict());
++        assertThat(request.getStatus()).isEqualTo(ReservationStatus.CANCELLED);
++    }
++
++    @Test
++    void studentsCannotDecide() throws Exception {
++        mvc.perform(post("/api/admin/approvals/{id}/approve", request.getId())
++                        .with(user("student1").roles("STUDENT")).with(csrf()))
++                .andExpect(status().isForbidden());
++        assertThat(request.getStatus()).isEqualTo(ReservationStatus.PENDING);
++    }
++
++    @Test
++    void anUnknownRequestIsReported() throws Exception {
++        mvc.perform(post("/api/admin/approvals/999/approve").with(csrf())).andExpect(status().isNotFound());
++    }
++}
+diff --git a/src/test/java/edu/campus/rooms/booking/BookingServiceTest.java b/src/test/java/edu/campus/rooms/booking/BookingServiceTest.java
+index 4680c1c4975c5b5dbb4b0cda0c4589a8cd1ba047..87a3dfb3ed2c356a17134952c8825f583005d41f 100644
+--- a/src/test/java/edu/campus/rooms/booking/BookingServiceTest.java
++++ b/src/test/java/edu/campus/rooms/booking/BookingServiceTest.java
+@@ -60,10 +60,12 @@ class BookingServiceTest {
+     }
+ 
+     @Test
+-    void confirmsALaboratoryImmediately() {
+-        Reservation saved = bookings.book(roomOf(RoomCategory.LABORATORY), "student1", minutes(0, 60));
++    void aLaboratoryWaitsForApprovalButHoldsTheSlot() {
++        Long lab = roomOf(RoomCategory.LABORATORY);
++        Reservation saved = bookings.book(lab, "student1", minutes(0, 60));
+ 
+-        assertThat(saved.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
++        assertThat(saved.getStatus()).isEqualTo(ReservationStatus.PENDING);
++        assertRefused("SLOT_TAKEN", () -> bookings.book(lab, "student2", minutes(0, 60)));
+     }
+ 
+     @Test

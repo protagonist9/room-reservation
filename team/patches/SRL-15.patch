@@ -1,0 +1,290 @@
+diff --git a/docs/operations/release-and-rollback.md b/docs/operations/release-and-rollback.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..287d70cc03d481b3e9be547961463ce7fc68ef16
+--- /dev/null
++++ b/docs/operations/release-and-rollback.md
+@@ -0,0 +1,41 @@
++# Release and rollback
++
++## Release
++
++A tag starts the release workflow. It tests again, publishes a container image and creates a GitHub release. Nothing is published if a test fails.
++
++```
++git switch main
++git pull
++git tag v1.0.0
++git push origin v1.0.0
++```
++
++## Run a released version
++
++Replace `OWNER/REPO` with the repository name in lowercase. In PowerShell:
++
++```
++$env:APP_IMAGE = "ghcr.io/OWNER/REPO:v1.0.0"
++docker compose up -d --no-build
++```
++
++For a private repository, run `docker login ghcr.io` first.
++
++## Roll back
++
++Set `APP_IMAGE` to the earlier version, run the same `docker compose up` command, then run the smoke test. Write down the start and end time for NFR-05.
++
++**Data.** Going back to an old image does not undo database migrations. Our policy is that a migration may only add things, so the older release can run on the newer schema.
++
++**Known limit.** Releases before CR-002 do not know the statuses Pending and Rejected. If such reservations exist, the older release fails when it reads them. Cancel pending requests before rolling back past CR-002, and restore a backup if rejected ones exist:
++
++```
++docker compose exec db pg_dump -U rooms rooms > backup.sql
++```
++
++## Rehearsal record
++
++| Date | From | To | Start | End | Smoke test | Done by |
++|---|---|---|---|---|---|---|
++| | | | | | | |
+diff --git a/docs/srs/SRL-15-acceptance-and-performance.md b/docs/srs/SRL-15-acceptance-and-performance.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..8d0647a78fcc15f13c1f9b61b4bae0a2169b9669
+--- /dev/null
++++ b/docs/srs/SRL-15-acceptance-and-performance.md
+@@ -0,0 +1,19 @@
++# SRL-15 Acceptance and performance
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| NFR-01 | With 1,000 stored reservations and 10 users sending 200 availability requests, 95 percent of the answers shall arrive within 300 ms. Measured over HTTP on the CI runner with the in-memory database. | System / non-functional (performance) | Team analysis | Should | SR-11 | `AcceptanceTest.availabilityStaysFastUnderLoad` |
++
++The measured value is printed in the test log as `NFR-01 p95 = … ms`.
++
++**Limitation.** The check uses H2 on one machine. It shows that the code is not slow. It does not predict production speed on PostgreSQL over a network.
++
++## Acceptance scenarios
++
++| Scenario | Requirements | Test |
++|---|---|---|
++| Reserve, conflict, cancel, reserve again | UR-01, UR-02, UR-03, SR-02, SR-08 | `aRoomIsReservedCancelledAndReservedBySomeoneElse` |
++| Invalid request stores nothing | SR-04 | `anInvalidRequestIsExplainedAndStoresNothing` |
++| Authority | UR-04, SR-07, SR-10 | `onlyTheAdministratorSeesAndCancelsOtherPeoplesReservations` |
++
++The tests start a real server, sign in through the login form and send the same requests as the web pages.
+diff --git a/src/test/java/edu/campus/rooms/acceptance/AcceptanceTest.java b/src/test/java/edu/campus/rooms/acceptance/AcceptanceTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..7f745513f452fc5c41f8d803473495b3b2b7e8e3
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/acceptance/AcceptanceTest.java
+@@ -0,0 +1,127 @@
++package edu.campus.rooms.acceptance;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.List;
++import java.util.concurrent.Callable;
++import java.util.concurrent.Executors;
++
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
++import org.springframework.boot.test.web.server.LocalServerPort;
++import org.springframework.context.annotation.Import;
++
++import edu.campus.rooms.reservation.Reservation;
++import edu.campus.rooms.reservation.ReservationRepository;
++import edu.campus.rooms.shared.FixedClockConfig;
++import tools.jackson.databind.JsonNode;
++
++/** The main workflow over real HTTP, with real sign-in, against a running server. Room 1 is Study Room A. */
++@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
++@Import(FixedClockConfig.class)
++class AcceptanceTest {
++
++    private static final String TEN_TO_ELEVEN = """
++            {"roomId": 1, "startsAt": "2027-03-02T10:00", "endsAt": "2027-03-02T11:00"}
++            """;
++
++    @LocalServerPort
++    int port;
++
++    @Autowired
++    ReservationRepository reservations;
++
++    private Browser student1;
++    private Browser student2;
++
++    @BeforeEach
++    void signIn() throws Exception {
++        student1 = new Browser(port).signIn("student1", "demo-pass");
++        student2 = new Browser(port).signIn("student2", "demo-pass");
++    }
++
++    @AfterEach
++    void cleanUp() {
++        reservations.deleteAll();
++    }
++
++    private JsonNode freeTime(Browser browser) throws Exception {
++        return browser.get("/api/rooms/1/availability?date=2027-03-02").body().get("free");
++    }
++
++    @Test
++    void aRoomIsReservedCancelledAndReservedBySomeoneElse() throws Exception {
++        assertThat(freeTime(student1).size()).isEqualTo(1);
++
++        var booked = student1.post("/api/reservations", TEN_TO_ELEVEN);
++        assertThat(booked.status()).isEqualTo(201);
++        assertThat(freeTime(student2).size()).isEqualTo(2);
++
++        var refused = student2.post("/api/reservations", TEN_TO_ELEVEN);
++        assertThat(refused.status()).isEqualTo(409);
++        assertThat(refused.body().get("code").asString()).isEqualTo("SLOT_TAKEN");
++
++        long id = booked.body().get("id").asLong();
++        assertThat(student1.post("/api/reservations/" + id + "/cancel", "").status()).isEqualTo(200);
++        assertThat(student2.post("/api/reservations", TEN_TO_ELEVEN).status()).isEqualTo(201);
++    }
++
++    @Test
++    void anInvalidRequestIsExplainedAndStoresNothing() throws Exception {
++        var refused = student1.post("/api/reservations", """
++                {"roomId": 1, "startsAt": "2027-03-02T21:30", "endsAt": "2027-03-02T22:30"}
++                """);
++
++        assertThat(refused.status()).isEqualTo(400);
++        assertThat(refused.body().get("code").asString()).isEqualTo("OUTSIDE_OPENING_HOURS");
++        assertThat(student1.get("/api/reservations/mine").body().size()).isZero();
++    }
++
++    @Test
++    void onlyTheAdministratorSeesAndCancelsOtherPeoplesReservations() throws Exception {
++        long id = student1.post("/api/reservations", TEN_TO_ELEVEN).body().get("id").asLong();
++
++        assertThat(student2.get("/api/admin/reservations?date=2027-03-02").status()).isEqualTo(403);
++        assertThat(student2.post("/api/reservations/" + id + "/cancel", "").status()).isEqualTo(403);
++
++        Browser admin = new Browser(port).signIn("admin", "demo-pass");
++        assertThat(admin.get("/api/admin/reservations?date=2027-03-02").body().size()).isEqualTo(1);
++        assertThat(admin.post("/api/reservations/" + id + "/cancel", "").status()).isEqualTo(200);
++        assertThat(student1.get("/api/reservations/mine").body().get(0).get("status").asString())
++                .isEqualTo("CANCELLED");
++    }
++
++    /** NFR-01: 1,000 stored reservations, 10 users at once, 200 requests, p95 at most 300 ms. */
++    @Test
++    void availabilityStaysFastUnderLoad() throws Exception {
++        List<Reservation> stored = new ArrayList<>();
++        for (int i = 0; i < 1000; i++) {
++            var start = FixedClockConfig.NOW.plusDays(1 + i / 10).withHour(8 + i % 10);
++            stored.add(Reservation.confirmed(1L, "student2", start, start.plusHours(1), FixedClockConfig.NOW));
++        }
++        reservations.saveAll(stored);
++
++        List<Long> millis = new ArrayList<>();
++        try (var users = Executors.newFixedThreadPool(10)) {
++            Callable<Long> request = () -> {
++                long begin = System.nanoTime();
++                assertThat(student1.get("/api/rooms/1/availability?date=2027-03-02").status()).isEqualTo(200);
++                return (System.nanoTime() - begin) / 1_000_000;
++            };
++            for (var result : users.invokeAll(Collections.nCopies(200, request))) {
++                millis.add(result.get());
++            }
++        }
++        millis.sort(null);
++        long p95 = millis.get((int) Math.ceil(millis.size() * 0.95) - 1);
++        System.out.println("NFR-01 p95 = " + p95 + " ms");
++
++        assertThat(p95).isLessThanOrEqualTo(300);
++    }
++}
+diff --git a/src/test/java/edu/campus/rooms/acceptance/Browser.java b/src/test/java/edu/campus/rooms/acceptance/Browser.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..a0ef259e9a82ab24caaa1d3e8777db64c46f27bd
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/acceptance/Browser.java
+@@ -0,0 +1,79 @@
++package edu.campus.rooms.acceptance;
++
++import java.io.IOException;
++import java.net.CookieManager;
++import java.net.URI;
++import java.net.URLEncoder;
++import java.net.http.HttpClient;
++import java.net.http.HttpRequest;
++import java.net.http.HttpRequest.BodyPublishers;
++import java.net.http.HttpResponse;
++import java.net.http.HttpResponse.BodyHandlers;
++import java.nio.charset.StandardCharsets;
++
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/** Signs in with the login form and keeps cookies, as a real browser does. */
++class Browser {
++
++    record Answer(int status, JsonNode body) {
++    }
++
++    private static final JsonMapper JSON = JsonMapper.builder().build();
++
++    private final CookieManager cookies = new CookieManager();
++    private final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).build();
++    private final String baseUrl;
++
++    Browser(int port) {
++        this.baseUrl = "http://localhost:" + port;
++    }
++
++    Browser signIn(String username, String password) throws Exception {
++        send(HttpRequest.newBuilder(uri("/login")).GET());
++        String form = "username=" + URLEncoder.encode(username, StandardCharsets.UTF_8)
++                + "&password=" + URLEncoder.encode(password, StandardCharsets.UTF_8);
++        HttpResponse<String> response = send(HttpRequest.newBuilder(uri("/login"))
++                .header("Content-Type", "application/x-www-form-urlencoded")
++                .header("X-XSRF-TOKEN", csrfToken())
++                .POST(BodyPublishers.ofString(form)));
++        String target = response.headers().firstValue("Location").orElse("");
++        if (response.statusCode() != 302 || target.contains("error")) {
++            throw new IllegalStateException("Sign-in failed: " + response.statusCode() + " " + target);
++        }
++        return this;
++    }
++
++    Answer get(String path) throws Exception {
++        return answer(send(HttpRequest.newBuilder(uri(path)).GET()));
++    }
++
++    Answer post(String path, String json) throws Exception {
++        return answer(send(HttpRequest.newBuilder(uri(path))
++                .header("Content-Type", "application/json")
++                .header("X-XSRF-TOKEN", csrfToken())
++                .POST(BodyPublishers.ofString(json))));
++    }
++
++    private String csrfToken() {
++        return cookies.getCookieStore().getCookies().stream()
++                .filter(cookie -> cookie.getName().equals("XSRF-TOKEN"))
++                .map(cookie -> cookie.getValue())
++                .findFirst()
++                .orElse("");
++    }
++
++    private URI uri(String path) {
++        return URI.create(baseUrl + path);
++    }
++
++    private HttpResponse<String> send(HttpRequest.Builder request) throws IOException, InterruptedException {
++        return http.send(request.build(), BodyHandlers.ofString());
++    }
++
++    private static Answer answer(HttpResponse<String> response) {
++        String body = response.body();
++        return new Answer(response.statusCode(), JSON.readTree(body.isBlank() ? "{}" : body));
++    }
++}

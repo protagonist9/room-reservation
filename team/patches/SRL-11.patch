@@ -1,0 +1,260 @@
+diff --git a/docs/srs/SRL-11-student-quota.md b/docs/srs/SRL-11-student-quota.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..9d866ca4051da648f38b343d56c3d6585e6d2b10
+--- /dev/null
++++ b/docs/srs/SRL-11-student-quota.md
+@@ -0,0 +1,24 @@
++# SRL-11 Student booking quota (CR-001)
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| SR-13 | The system shall refuse a new reservation when the student already holds 3 active reservations that have not ended. Administrators have no quota. | System / functional, domain rule | CR-001, from the change challenge in the course brief | Should | SR-08, SR-09 | `StudentQuotaTest` |
++
++## What changes
++
++| | Before | After |
++|---|---|---|
++| Rule | A student can reserve any number of free slots | At most 3 active reservations |
++| Code | `BookingService` runs no additional rules | `StudentQuotaRule`; `BookingService` itself is unchanged |
++| Tests | No limit was tested | `StudentQuotaTest` added; no earlier test had to change |
++
++**Impact.** Counting per student needs its own lock. The room lock does not stop one student from booking two different rooms at the same moment. The order is always room first, then user, so two bookings cannot block each other forever.
++
++## Acceptance criteria
++
++1. The third active reservation is accepted, the fourth is refused with `QUOTA_REACHED` and nothing is stored.
++2. Cancelling one reservation allows another.
++3. Finished reservations do not count.
++4. Three simultaneous requests from a student who holds two reservations produce exactly one more.
++
++The limit is a setting: `booking.student-quota`.
+diff --git a/src/main/java/edu/campus/rooms/account/AppUserRepository.java b/src/main/java/edu/campus/rooms/account/AppUserRepository.java
+index ca1b9b5d78dd9408f9396356ee8087f60ad2d3ba..8ad8330756c80a65dab3fa209e397ff57f610de6 100644
+--- a/src/main/java/edu/campus/rooms/account/AppUserRepository.java
++++ b/src/main/java/edu/campus/rooms/account/AppUserRepository.java
+@@ -1,6 +1,17 @@
+ package edu.campus.rooms.account;
+ 
++import java.util.Optional;
++
+ import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Lock;
++import org.springframework.data.jpa.repository.Query;
++
++import jakarta.persistence.LockModeType;
+ 
+ public interface AppUserRepository extends JpaRepository<AppUser, String> {
++
++    /** Locks the user row until the transaction ends, so rules that count per user stay correct. */
++    @Lock(LockModeType.PESSIMISTIC_WRITE)
++    @Query("select u from AppUser u where u.username = :username")
++    Optional<AppUser> findForUpdate(String username);
+ }
+diff --git a/src/main/java/edu/campus/rooms/booking/StudentQuotaRule.java b/src/main/java/edu/campus/rooms/booking/StudentQuotaRule.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..79964d1f8fc10d7845f3698be98a643c7db18caa
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/booking/StudentQuotaRule.java
+@@ -0,0 +1,49 @@
++package edu.campus.rooms.booking;
++
++import java.time.Clock;
++import java.time.LocalDateTime;
++
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.stereotype.Component;
++
++import edu.campus.rooms.account.AppUser;
++import edu.campus.rooms.account.AppUserRepository;
++import edu.campus.rooms.account.Role;
++import edu.campus.rooms.reservation.ReservationRepository;
++import edu.campus.rooms.reservation.ReservationStatus;
++import edu.campus.rooms.reservation.TimeSlot;
++import edu.campus.rooms.room.Room;
++import edu.campus.rooms.shared.BusinessRuleException;
++
++/** CR-001: a student may hold only a limited number of active reservations. */
++@Component
++class StudentQuotaRule implements BookingRule {
++
++    private final AppUserRepository users;
++    private final ReservationRepository reservations;
++    private final Clock clock;
++    private final int quota;
++
++    StudentQuotaRule(AppUserRepository users, ReservationRepository reservations, Clock clock,
++            @Value("${booking.student-quota:3}") int quota) {
++        this.users = users;
++        this.reservations = reservations;
++        this.clock = clock;
++        this.quota = quota;
++    }
++
++    @Override
++    public void check(Room room, String username, TimeSlot slot) {
++        // The room lock is not enough: one student can book two different rooms at the same moment.
++        AppUser user = users.findForUpdate(username).orElseThrow();
++        if (user.getRole() != Role.STUDENT) {
++            return;
++        }
++        long held = reservations.countByUsernameAndStatusInAndEndsAtAfter(
++                username, ReservationStatus.active(), LocalDateTime.now(clock));
++        if (held >= quota) {
++            throw BusinessRuleException.conflict("QUOTA_REACHED",
++                    "You already hold %d active reservations. Cancel one first.".formatted(quota));
++        }
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/reservation/ReservationRepository.java b/src/main/java/edu/campus/rooms/reservation/ReservationRepository.java
+index 73f0a3aab0e420f0ac4238aacea7a63fc1caac31..497f72886ac80535dae3cc3efda76a7ded6849d7 100644
+--- a/src/main/java/edu/campus/rooms/reservation/ReservationRepository.java
++++ b/src/main/java/edu/campus/rooms/reservation/ReservationRepository.java
+@@ -19,6 +19,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long>
+     List<Reservation> findOverlapping(Long roomId, LocalDateTime from, LocalDateTime to,
+             Collection<ReservationStatus> statuses);
+ 
++    /** Reservations of one user that are running or still to come. */
++    long countByUsernameAndStatusInAndEndsAtAfter(String username, Collection<ReservationStatus> statuses,
++            LocalDateTime now);
++
+     List<Reservation> findByUsernameOrderByStartsAtAsc(String username);
+ 
+     List<Reservation> findByStartsAtGreaterThanEqualAndStartsAtLessThanOrderByStartsAtAscIdAsc(
+diff --git a/src/test/java/edu/campus/rooms/booking/StudentQuotaTest.java b/src/test/java/edu/campus/rooms/booking/StudentQuotaTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..888a6bfa7c9bb83d6482bcb917222d8f4c75483a
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/booking/StudentQuotaTest.java
+@@ -0,0 +1,132 @@
++package edu.campus.rooms.booking;
++
++import static edu.campus.rooms.shared.FixedClockConfig.NOW;
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatCode;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++import java.util.List;
++import java.util.concurrent.Callable;
++import java.util.concurrent.CountDownLatch;
++import java.util.concurrent.Executors;
++
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.context.annotation.Import;
++
++import edu.campus.rooms.reservation.CancellationService;
++import edu.campus.rooms.reservation.Reservation;
++import edu.campus.rooms.reservation.ReservationRepository;
++import edu.campus.rooms.reservation.TimeSlot;
++import edu.campus.rooms.room.Room;
++import edu.campus.rooms.room.RoomCategory;
++import edu.campus.rooms.room.RoomRepository;
++import edu.campus.rooms.shared.BusinessRuleException;
++import edu.campus.rooms.shared.FixedClockConfig;
++
++@SpringBootTest
++@Import(FixedClockConfig.class)
++class StudentQuotaTest {
++
++    @Autowired
++    BookingService bookings;
++
++    @Autowired
++    CancellationService cancellations;
++
++    @Autowired
++    ReservationRepository reservations;
++
++    @Autowired
++    RoomRepository rooms;
++
++    @AfterEach
++    void cleanUp() {
++        reservations.deleteAll();
++    }
++
++    private Long studyRoom(int index) {
++        List<Room> found = rooms.findByCategoryOrderByNameAsc(RoomCategory.STUDY_ROOM);
++        return found.get(index).getId();
++    }
++
++    /** One-hour booking in the first study room, tomorrow. */
++    private Reservation book(String username, int hour) {
++        var start = NOW.plusDays(1).withHour(hour);
++        return bookings.book(studyRoom(0), username, new TimeSlot(start, start.plusHours(1)));
++    }
++
++    private void assertQuotaReached(Runnable booking) {
++        assertThatThrownBy(booking::run).isInstanceOfSatisfying(BusinessRuleException.class,
++                e -> assertThat(e.code()).isEqualTo("QUOTA_REACHED"));
++    }
++
++    @Test
++    void theThirdIsAcceptedAndTheFourthRefused() {
++        book("student1", 9);
++        book("student1", 10);
++        book("student1", 11);
++
++        assertQuotaReached(() -> book("student1", 12));
++        assertThat(reservations.count()).isEqualTo(3);
++        assertThatCode(() -> book("student2", 12)).doesNotThrowAnyException();
++    }
++
++    @Test
++    void cancellingGivesTheQuotaBack() {
++        Long first = book("student1", 9).getId();
++        book("student1", 10);
++        book("student1", 11);
++        cancellations.cancel(first, "student1", false);
++
++        assertThatCode(() -> book("student1", 12)).doesNotThrowAnyException();
++    }
++
++    @Test
++    void finishedReservationsDoNotCount() {
++        for (int day = 1; day <= 3; day++) {
++            var start = NOW.minusDays(day);
++            reservations.save(Reservation.confirmed(studyRoom(0), "student1", start, start.plusHours(1), start));
++        }
++
++        assertThatCode(() -> book("student1", 9)).doesNotThrowAnyException();
++    }
++
++    @Test
++    void administratorsHaveNoQuota() {
++        for (int hour = 9; hour < 13; hour++) {
++            book("admin", hour);
++        }
++        assertThat(reservations.count()).isEqualTo(4);
++    }
++
++    @Test
++    void simultaneousBookingsOfDifferentRoomsCannotExceedTheQuota() throws Exception {
++        book("student1", 9);
++        book("student1", 10);
++        var start = NOW.plusDays(2);
++        CountDownLatch go = new CountDownLatch(1);
++
++        try (var threads = Executors.newFixedThreadPool(3)) {
++            var results = List.of(0, 1, 2).stream().map(index -> {
++                Callable<String> request = () -> {
++                    go.await();
++                    try {
++                        bookings.book(studyRoom(index), "student1", new TimeSlot(
++                                start.plusHours(index), start.plusHours(index + 1)));
++                        return "BOOKED";
++                    } catch (BusinessRuleException e) {
++                        return e.code();
++                    }
++                };
++                return threads.submit(request);
++            }).toList();
++            go.countDown();
++
++            assertThat(List.of(results.get(0).get(), results.get(1).get(), results.get(2).get()))
++                    .containsExactlyInAnyOrder("BOOKED", "QUOTA_REACHED", "QUOTA_REACHED");
++        }
++    }
++}

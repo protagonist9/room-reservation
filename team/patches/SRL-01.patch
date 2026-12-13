@@ -1,0 +1,111 @@
+diff --git a/docs/srs/SRL-01-time-slots.md b/docs/srs/SRL-01-time-slots.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..c129a0205c37bb423acdb75b236c9e00b696b77e
+--- /dev/null
++++ b/docs/srs/SRL-01-time-slots.md
+@@ -0,0 +1,18 @@
++# SRL-01 Time slots and overlap
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| SR-01 | The system shall treat a reservation as a half-open interval [start, end) and shall reject it when the end is not after the start. | System / functional | Course brief, Topic 1 (interval overlap) | Must | – | `TimeSlotTest` |
++| SR-02 | The system shall reject a reservation that overlaps an active reservation of the same room. | System / functional, domain rule | Course brief, Topic 1 and section 3 example | Must | SR-01 | `TimeSlotTest`, `BookingServiceTest` (SRL-06) |
++
++**Rationale.** With a half-open interval, 10:00–11:00 and 11:00–12:00 do not collide, so a room can be used back to back.
++
++**Ambiguity.** "No overlapping bookings" does not say whether touching bookings are allowed. We read it as allowed. Confirm this with the client and record the answer in the change log.
++
++## Acceptance criteria
++
++Given a booking from 10:00 to 11:00:
++
++1. 10:30–11:30 overlaps.
++2. 11:00–12:00 and 09:00–10:00 do not overlap.
++3. 10:00–10:00 and 11:00–10:00 are refused with `INVALID_INTERVAL`.
+diff --git a/src/main/java/edu/campus/rooms/reservation/TimeSlot.java b/src/main/java/edu/campus/rooms/reservation/TimeSlot.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..cecceddf30e4a9b185fc3d897357fa70ea8d7add
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/reservation/TimeSlot.java
+@@ -0,0 +1,19 @@
++package edu.campus.rooms.reservation;
++
++import java.time.LocalDateTime;
++
++import edu.campus.rooms.shared.BusinessRuleException;
++
++/** Half-open interval [start, end): the end instant already belongs to the next slot. */
++public record TimeSlot(LocalDateTime start, LocalDateTime end) {
++
++    public TimeSlot {
++        if (start == null || end == null || !end.isAfter(start)) {
++            throw BusinessRuleException.invalid("INVALID_INTERVAL", "The end must be after the start.");
++        }
++    }
++
++    public boolean overlaps(TimeSlot other) {
++        return start.isBefore(other.end) && other.start.isBefore(end);
++    }
++}
+diff --git a/src/test/java/edu/campus/rooms/reservation/TimeSlotTest.java b/src/test/java/edu/campus/rooms/reservation/TimeSlotTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..f35f99e4133d1372e71509a55ce3a6eeeab29482
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/reservation/TimeSlotTest.java
+@@ -0,0 +1,56 @@
++package edu.campus.rooms.reservation;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++import java.time.LocalDate;
++import java.time.LocalTime;
++
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.CsvSource;
++
++import edu.campus.rooms.shared.BusinessRuleException;
++
++class TimeSlotTest {
++
++    private static final LocalDate DAY = LocalDate.of(2027, 3, 1);
++
++    private static TimeSlot slot(String start, String end) {
++        return new TimeSlot(DAY.atTime(LocalTime.parse(start)), DAY.atTime(LocalTime.parse(end)));
++    }
++
++    @ParameterizedTest(name = "10:00-11:00 against {0}-{1}: overlaps={2}")
++    @CsvSource({
++            "10:30, 11:30, true",   // starts inside
++            "09:30, 10:30, true",   // ends inside
++            "10:15, 10:45, true",   // contained
++            "09:00, 12:00, true",   // contains
++            "10:00, 11:00, true",   // identical
++            "10:59, 12:00, true",   // one shared minute
++            "11:00, 12:00, false",  // adjacent after
++            "09:00, 10:00, false",  // adjacent before
++            "13:00, 14:00, false"   // separate
++    })
++    void detectsOverlapInBothDirections(String start, String end, boolean expected) {
++        TimeSlot booked = slot("10:00", "11:00");
++        TimeSlot other = slot(start, end);
++
++        assertThat(booked.overlaps(other)).isEqualTo(expected);
++        assertThat(other.overlaps(booked)).isEqualTo(expected);
++    }
++
++    @ParameterizedTest
++    @CsvSource({"10:00, 10:00", "11:00, 10:00"})
++    void rejectsEmptyAndReversedIntervals(String start, String end) {
++        assertThatThrownBy(() -> slot(start, end))
++                .isInstanceOfSatisfying(BusinessRuleException.class,
++                        e -> assertThat(e.code()).isEqualTo("INVALID_INTERVAL"));
++    }
++
++    @Test
++    void rejectsMissingBoundaries() {
++        assertThatThrownBy(() -> new TimeSlot(null, DAY.atStartOfDay())).isInstanceOf(BusinessRuleException.class);
++        assertThatThrownBy(() -> new TimeSlot(DAY.atStartOfDay(), null)).isInstanceOf(BusinessRuleException.class);
++    }
++}

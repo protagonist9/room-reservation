@@ -1,0 +1,5 @@
+# One line ending everywhere, otherwise `git apply` fails on Windows.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.patch -text
+*.jar binary

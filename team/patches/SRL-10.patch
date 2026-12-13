@@ -1,0 +1,245 @@
+diff --git a/.dockerignore b/.dockerignore
+new file mode 100644
+index 0000000000000000000000000000000000000000..758af682f518b6395ac27c39991553b290c723ba
+--- /dev/null
++++ b/.dockerignore
+@@ -0,0 +1,4 @@
++.git
++target
++docs
++team
+diff --git a/.env.example b/.env.example
+new file mode 100644
+index 0000000000000000000000000000000000000000..13deb5f29af66bd87cee39457a1921cb7ad66104
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,2 @@
++# Copy to .env. The .env file is ignored by git.
++DB_PASSWORD=local-only-password
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index bc15294f248f4ea28bf52c38f793340fb400eef6..83a1486bea8b2f70cdbfced1992e555b55174998 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -28,3 +28,21 @@ jobs:
+           path: |
+             target/surefire-reports
+             target/site/jacoco
++
++  # Runs only when "build" succeeded: a failed test stops packaging and deployment.
++  deploy-test:
++    needs: build
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v6
++      - name: Build the image for this exact commit
++        run: docker build -t room-reservation:${{ github.sha }} .
++      - name: Deploy to the test environment
++        run: |
++          cp .env.example .env
++          APP_IMAGE=room-reservation:${{ github.sha }} docker compose up -d --no-build
++      - name: Smoke test
++        run: bash scripts/smoke-test.sh
++      - name: Application log
++        if: always()
++        run: docker compose logs app
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+new file mode 100644
+index 0000000000000000000000000000000000000000..6404b44ff4306876bce556d92f866677b87e91a5
+--- /dev/null
++++ b/.github/workflows/release.yml
+@@ -0,0 +1,34 @@
++name: Release
++
++on:
++  push:
++    tags: ["v*"]
++
++permissions:
++  contents: write
++  packages: write
++
++jobs:
++  release:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v6
++      - uses: actions/setup-java@v5
++        with:
++          distribution: temurin
++          java-version: 21
++          cache: maven
++      - name: Verify the tagged revision
++        run: ./mvnw -B verify
++      - name: Publish the container image
++        env:
++          TOKEN: ${{ secrets.GITHUB_TOKEN }}
++        run: |
++          image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
++          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
++          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" .
++          docker push "$image"
++      - name: Create the GitHub release
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes target/room-reservation.jar
+diff --git a/Dockerfile b/Dockerfile
+new file mode 100644
+index 0000000000000000000000000000000000000000..3f74f6fdb9a09860e041acb22e7963ab82d195df
+--- /dev/null
++++ b/Dockerfile
+@@ -0,0 +1,18 @@
++FROM eclipse-temurin:21-jdk AS build
++WORKDIR /src
++COPY .mvn .mvn
++COPY mvnw pom.xml ./
++RUN ./mvnw -B -q dependency:go-offline
++COPY src src
++# The CI job "build" has already run the tests for this commit.
++RUN ./mvnw -B -q package -DskipTests
++
++FROM eclipse-temurin:21-jre
++RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
++    && useradd --system app
++USER app
++COPY --from=build /src/target/room-reservation.jar /app.jar
++EXPOSE 8080
++HEALTHCHECK --interval=5s --timeout=3s --start-period=60s --retries=5 \
++    CMD curl -fs http://localhost:8080/actuator/health || exit 1
++ENTRYPOINT ["java", "-jar", "/app.jar"]
+diff --git a/compose.yaml b/compose.yaml
+new file mode 100644
+index 0000000000000000000000000000000000000000..2c9c90100db1323a6c9c1a262ec679aed79321c4
+--- /dev/null
++++ b/compose.yaml
+@@ -0,0 +1,30 @@
++services:
++  db:
++    image: postgres:17
++    environment:
++      POSTGRES_DB: rooms
++      POSTGRES_USER: rooms
++      POSTGRES_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env first}
++    volumes:
++      - db-data:/var/lib/postgresql/data
++    healthcheck:
++      test: ["CMD-SHELL", "pg_isready -U rooms"]
++      interval: 3s
++      retries: 20
++
++  app:
++    image: ${APP_IMAGE:-room-reservation:local}
++    build: .
++    environment:
++      SPRING_PROFILES_ACTIVE: postgres
++      DB_URL: jdbc:postgresql://db:5432/rooms
++      DB_USER: rooms
++      DB_PASSWORD: ${DB_PASSWORD}
++    ports:
++      - "8080:8080"
++    depends_on:
++      db:
++        condition: service_healthy
++
++volumes:
++  db-data:
+diff --git a/docs/operations/deployment.md b/docs/operations/deployment.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..6def12f11c716dcacf26c0deeccf8fa63322fe0f
+--- /dev/null
++++ b/docs/operations/deployment.md
+@@ -0,0 +1,33 @@
++# SRL-10 Deployment and setup
++
++| ID | Statement | Level / type | Source | Priority | Verified by |
++|---|---|---|---|---|---|
++| OR-02 | The pipeline shall build, test, package and deploy every shared change, and shall stop before packaging when a test fails. | Organizational | Course brief, section 8 | Must | `.github/workflows/ci.yml` |
++| NFR-05 | A previous release shall be running again, with the smoke test passing, within 5 minutes of the decision to roll back, on a laptop with Docker. | System / non-functional (recoverability) | Course brief, section 8 | Should | Timed rehearsal, recorded in the evidence index |
++
++## Run with Docker
++
++Requires Docker with Compose. From the project folder:
++
++```
++cp .env.example .env
++docker compose up --build -d
++bash scripts/smoke-test.sh
++```
++
++Open http://localhost:8080 and sign in as `student1` or `admin`, password `demo-pass`.
++
++## Everyday commands
++
++| Need | Command |
++|---|---|
++| Read the log | `docker compose logs -f app` |
++| Stop, keep the data | `docker compose down` |
++| Reset to fresh synthetic data | `docker compose down -v`, then start again |
++| Check the health | `curl http://localhost:8080/actuator/health` |
++
++Each refused request writes one log line with its rule code. Passwords and request bodies are never logged.
++
++## Run without Docker
++
++`./mvnw spring-boot:run` uses an in-memory database that is empty again after every restart.
+diff --git a/scripts/smoke-test.sh b/scripts/smoke-test.sh
+new file mode 100755
+index 0000000000000000000000000000000000000000..f3e227d8a50b55d17e21599b1bf7ec8b560dd596
+--- /dev/null
++++ b/scripts/smoke-test.sh
+@@ -0,0 +1,18 @@
++#!/usr/bin/env bash
++# Checks a running instance: health, access control and a real database read.
++set -euo pipefail
++url="${1:-http://localhost:8080}"
++
++for _ in $(seq 1 60); do
++  curl -fs "$url/actuator/health" | grep -q '"UP"' && break
++  sleep 2
++done
++curl -fs "$url/actuator/health" | grep -q '"UP"' || { echo "FAIL: not healthy"; exit 1; }
++
++code=$(curl -s -o /dev/null -w '%{http_code}' "$url/api/rooms")
++[ "$code" = 401 ] || { echo "FAIL: anonymous request got $code, expected 401"; exit 1; }
++
++curl -fs -u student1:demo-pass "$url/api/rooms" | grep -q 'Study Room A' \
++  || { echo "FAIL: the room list is not readable"; exit 1; }
++
++echo "OK: $url is healthy"
+diff --git a/src/main/resources/application-postgres.properties b/src/main/resources/application-postgres.properties
+new file mode 100644
+index 0000000000000000000000000000000000000000..eade6d1e619dd923ec84c92e24d43da01339538f
+--- /dev/null
++++ b/src/main/resources/application-postgres.properties
+@@ -0,0 +1,3 @@
++spring.datasource.url=${DB_URL}
++spring.datasource.username=${DB_USER}
++spring.datasource.password=${DB_PASSWORD}
+diff --git a/src/test/java/edu/campus/rooms/shared/PostgresProfileTest.java b/src/test/java/edu/campus/rooms/shared/PostgresProfileTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..62d2b1a4d7dd0e21dcbc24c543ad01c422fc077c
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/shared/PostgresProfileTest.java
+@@ -0,0 +1,23 @@
++package edu.campus.rooms.shared;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++import java.io.IOException;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.core.io.ClassPathResource;
++import org.springframework.core.io.support.PropertiesLoaderUtils;
++
++class PostgresProfileTest {
++
++    @Test
++    void takesEveryConnectionSettingFromTheEnvironment() throws IOException {
++        var properties = PropertiesLoaderUtils.loadProperties(
++                new ClassPathResource("application-postgres.properties"));
++
++        assertThat(properties)
++                .containsEntry("spring.datasource.url", "${DB_URL}")
++                .containsEntry("spring.datasource.username", "${DB_USER}")
++                .containsEntry("spring.datasource.password", "${DB_PASSWORD}");
++    }
++}

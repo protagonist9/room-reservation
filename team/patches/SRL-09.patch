@@ -1,0 +1,252 @@
+diff --git a/docs/srs/SRL-09-administrator-view.md b/docs/srs/SRL-09-administrator-view.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..bee935067c782df5b5fe209aa5ac53d2a24e0336
+--- /dev/null
++++ b/docs/srs/SRL-09-administrator-view.md
+@@ -0,0 +1,15 @@
++# SRL-09 Administrator view
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| UR-04 | An administrator shall be able to see all reservations of a day and take a room out of use. | User / functional | Course brief, Topic 1 (administrator view) | Must | UR-05 | `AdminControllerTest` |
++| SR-12 | The system shall list the reservations that start on a given day, filtered by room and status if requested, and shall refuse new reservations for a closed room. | System / functional | Derived from UR-04 | Must | SR-03, SR-07 | `AdminControllerTest`; refusal in `BookingService` (`ROOM_CLOSED`) |
++
++**Conflict to settle with the client.** Closing a room could cancel its reservations automatically, or keep them so staff can contact people first. The baseline keeps them, because cancelling affects students who were not asked.
++
++## Acceptance criteria
++
++1. The list contains the reservations that start on the chosen day, in time order, including cancelled ones.
++2. Room and status filters can be combined.
++3. A student gets HTTP 403 and nothing changes.
++4. Closing an unknown room gives HTTP 404.
+diff --git a/src/main/java/edu/campus/rooms/admin/AdminController.java b/src/main/java/edu/campus/rooms/admin/AdminController.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4e14e3ce66b3ab3ef08bd6b81bc3111e5e3a5f80
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/admin/AdminController.java
+@@ -0,0 +1,43 @@
++package edu.campus.rooms.admin;
++
++import java.time.LocalDate;
++import java.util.List;
++
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestParam;
++import org.springframework.web.bind.annotation.RestController;
++
++import edu.campus.rooms.reservation.ReservationStatus;
++import edu.campus.rooms.reservation.ReservationView;
++import edu.campus.rooms.room.RoomView;
++
++/** SecurityConfig limits everything under /api/admin to administrators. */
++@RestController
++@RequestMapping("/api/admin")
++class AdminController {
++
++    private final AdminService admin;
++
++    AdminController(AdminService admin) {
++        this.admin = admin;
++    }
++
++    @GetMapping("/reservations")
++    List<ReservationView> reservations(@RequestParam LocalDate date, @RequestParam(required = false) Long roomId,
++            @RequestParam(required = false) ReservationStatus status) {
++        return admin.reservationsOn(date, roomId, status).stream().map(ReservationView::from).toList();
++    }
++
++    @PostMapping("/rooms/{id}/close")
++    RoomView close(@PathVariable Long id) {
++        return RoomView.from(admin.closeRoom(id));
++    }
++
++    @PostMapping("/rooms/{id}/reopen")
++    RoomView reopen(@PathVariable Long id) {
++        return RoomView.from(admin.reopenRoom(id));
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/admin/AdminService.java b/src/main/java/edu/campus/rooms/admin/AdminService.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..e626706bc3c0fa00a63965b6fa0e293f041f8d0b
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/admin/AdminService.java
+@@ -0,0 +1,55 @@
++package edu.campus.rooms.admin;
++
++import java.time.LocalDate;
++import java.util.List;
++
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++import edu.campus.rooms.reservation.Reservation;
++import edu.campus.rooms.reservation.ReservationRepository;
++import edu.campus.rooms.reservation.ReservationStatus;
++import edu.campus.rooms.room.Room;
++import edu.campus.rooms.room.RoomRepository;
++import edu.campus.rooms.shared.BusinessRuleException;
++
++@Service
++public class AdminService {
++
++    private final ReservationRepository reservations;
++    private final RoomRepository rooms;
++
++    public AdminService(ReservationRepository reservations, RoomRepository rooms) {
++        this.reservations = reservations;
++        this.rooms = rooms;
++    }
++
++    /** Room and status are optional filters; null means "all". */
++    @Transactional(readOnly = true)
++    public List<Reservation> reservationsOn(LocalDate date, Long roomId, ReservationStatus status) {
++        return reservations.findByStartsAtGreaterThanEqualAndStartsAtLessThanOrderByStartsAtAscIdAsc(
++                        date.atStartOfDay(), date.plusDays(1).atStartOfDay()).stream()
++                .filter(r -> roomId == null || r.getRoomId().equals(roomId))
++                .filter(r -> status == null || r.getStatus() == status)
++                .toList();
++    }
++
++    @Transactional
++    public Room closeRoom(Long id) {
++        Room room = room(id);
++        room.close();
++        return room;
++    }
++
++    @Transactional
++    public Room reopenRoom(Long id) {
++        Room room = room(id);
++        room.reopen();
++        return room;
++    }
++
++    private Room room(Long id) {
++        return rooms.findById(id)
++                .orElseThrow(() -> BusinessRuleException.notFound("ROOM_NOT_FOUND", "There is no such room."));
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/room/Room.java b/src/main/java/edu/campus/rooms/room/Room.java
+index e3db8cc0145043a3deca62b0e66ba3e5a28c1d82..dd846ba75ee7dc134d9235802599150411a00bc0 100644
+--- a/src/main/java/edu/campus/rooms/room/Room.java
++++ b/src/main/java/edu/campus/rooms/room/Room.java
+@@ -58,4 +58,12 @@ public class Room {
+     public boolean isActive() {
+         return active;
+     }
++
++    public void close() {
++        active = false;
++    }
++
++    public void reopen() {
++        active = true;
++    }
+ }
+diff --git a/src/test/java/edu/campus/rooms/admin/AdminControllerTest.java b/src/test/java/edu/campus/rooms/admin/AdminControllerTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..12acb70c77cb58fcd843a7dac579a1989dd74cd6
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/admin/AdminControllerTest.java
+@@ -0,0 +1,98 @@
++package edu.campus.rooms.admin;
++
++import static edu.campus.rooms.shared.FixedClockConfig.NOW;
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.hamcrest.Matchers.hasSize;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import java.time.LocalDateTime;
++
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
++import org.springframework.security.test.context.support.WithMockUser;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.transaction.annotation.Transactional;
++
++import edu.campus.rooms.reservation.Reservation;
++import edu.campus.rooms.reservation.ReservationRepository;
++import edu.campus.rooms.room.RoomRepository;
++
++@SpringBootTest
++@AutoConfigureMockMvc
++@Transactional
++@WithMockUser(username = "admin", roles = "ADMIN")
++class AdminControllerTest {
++
++    private static final LocalDateTime MIDNIGHT = NOW.toLocalDate().plusDays(1).atStartOfDay();
++
++    @Autowired
++    MockMvc mvc;
++
++    @Autowired
++    ReservationRepository reservations;
++
++    @Autowired
++    RoomRepository rooms;
++
++    @BeforeEach
++    void threeReservationsOnTheSameDay() {
++        save(1, "student1", MIDNIGHT.plusHours(14));
++        save(2, "student2", MIDNIGHT.plusHours(9));
++        save(1, "student2", MIDNIGHT.plusHours(10)).cancel("student2", NOW);
++        // Just outside the day on both sides.
++        save(1, "student1", MIDNIGHT.minusMinutes(1));
++        save(1, "student1", MIDNIGHT.plusDays(1));
++        reservations.flush();
++    }
++
++    private Reservation save(long room, String username, LocalDateTime start) {
++        return reservations.save(Reservation.confirmed(room, username, start, start.plusHours(1), NOW));
++    }
++
++    @Test
++    void listsOneDayInTimeOrder() throws Exception {
++        mvc.perform(get("/api/admin/reservations").param("date", "2027-03-02"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$", hasSize(3)))
++                .andExpect(jsonPath("$[0].startsAt").value("2027-03-02T09:00:00"))
++                .andExpect(jsonPath("$[1].status").value("CANCELLED"))
++                .andExpect(jsonPath("$[2].username").value("student1"));
++    }
++
++    @Test
++    void combinesRoomAndStatusFilters() throws Exception {
++        mvc.perform(get("/api/admin/reservations").param("date", "2027-03-02")
++                        .param("roomId", "1").param("status", "CONFIRMED"))
++                .andExpect(jsonPath("$", hasSize(1)))
++                .andExpect(jsonPath("$[0].startsAt").value("2027-03-02T14:00:00"));
++    }
++
++    @Test
++    void closesAndReopensARoom() throws Exception {
++        mvc.perform(post("/api/admin/rooms/1/close").with(csrf()))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.active").value(false));
++        assertThat(rooms.findById(1L).orElseThrow().isActive()).isFalse();
++
++        mvc.perform(post("/api/admin/rooms/1/reopen").with(csrf()))
++                .andExpect(jsonPath("$.active").value(true));
++        mvc.perform(post("/api/admin/rooms/999/close").with(csrf())).andExpect(status().isNotFound());
++    }
++
++    @Test
++    void studentsAreRefused() throws Exception {
++        mvc.perform(get("/api/admin/reservations").param("date", "2027-03-02").with(user("student1").roles("STUDENT")))
++                .andExpect(status().isForbidden());
++        mvc.perform(post("/api/admin/rooms/1/close").with(user("student1").roles("STUDENT")).with(csrf()))
++                .andExpect(status().isForbidden());
++        assertThat(rooms.findById(1L).orElseThrow().isActive()).isTrue();
++    }
++}

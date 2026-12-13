@@ -1,0 +1,326 @@
+diff --git a/docs/srs/SRL-04-accounts-and-roles.md b/docs/srs/SRL-04-accounts-and-roles.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..857f88e635d467e6a55a46425eaa563ee2d6d99c
+--- /dev/null
++++ b/docs/srs/SRL-04-accounts-and-roles.md
+@@ -0,0 +1,20 @@
++# SRL-04 Accounts and roles
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| UR-05 | A student or administrator shall sign in to use the system. | User / functional | Course brief, Topic 1 (cancellation authority, administrator view) | Must | – | `SecurityTest` |
++| SR-07 | The system shall refuse unauthenticated API requests with HTTP 401, shall refuse students on administrator functions with HTTP 403, and shall store passwords only as salted hashes. | System / functional and non-functional (security) | Derived from UR-05 | Must | – | `SecurityTest` |
++
++**Rationale.** "Who may cancel" and "who may administer" have no meaning until the system knows who is asking.
++
++**Out of scope.** Registration, password reset and university single sign-on. Accounts are synthetic: `student1`, `student2` and `admin`, all with the password `demo-pass`.
++
++## Permissions
++
++| Action | Student | Administrator |
++|---|---|---|
++| View rooms and availability | Yes | Yes |
++| Reserve a room | Yes | Yes |
++| Cancel own reservation | Yes | Yes |
++| Cancel another person's reservation | No | Yes |
++| View all reservations, close a room | No | Yes |
+diff --git a/src/main/java/edu/campus/rooms/account/AccountController.java b/src/main/java/edu/campus/rooms/account/AccountController.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..f7fd155523bdb8cf5d941a0cecc439765200138d
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/account/AccountController.java
+@@ -0,0 +1,25 @@
++package edu.campus.rooms.account;
++
++import java.security.Principal;
++
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++class AccountController {
++
++    private final AppUserRepository users;
++
++    AccountController(AppUserRepository users) {
++        this.users = users;
++    }
++
++    record AccountView(String username, String displayName, Role role) {
++    }
++
++    @GetMapping("/api/me")
++    AccountView me(Principal principal) {
++        AppUser user = users.findById(principal.getName()).orElseThrow();
++        return new AccountView(user.getUsername(), user.getDisplayName(), user.getRole());
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/account/AppUser.java b/src/main/java/edu/campus/rooms/account/AppUser.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..118462853d91a7053c96f465f2563ea2165cac66
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/account/AppUser.java
+@@ -0,0 +1,52 @@
++package edu.campus.rooms.account;
++
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.EnumType;
++import jakarta.persistence.Enumerated;
++import jakarta.persistence.Id;
++import jakarta.persistence.Table;
++
++@Entity
++@Table(name = "app_users")
++public class AppUser {
++
++    @Id
++    private String username;
++
++    @Column(nullable = false)
++    private String displayName;
++
++    @Column(nullable = false)
++    private String passwordHash;
++
++    @Enumerated(EnumType.STRING)
++    @Column(nullable = false)
++    private Role role;
++
++    protected AppUser() {
++    }
++
++    public AppUser(String username, String displayName, String passwordHash, Role role) {
++        this.username = username;
++        this.displayName = displayName;
++        this.passwordHash = passwordHash;
++        this.role = role;
++    }
++
++    public String getUsername() {
++        return username;
++    }
++
++    public String getDisplayName() {
++        return displayName;
++    }
++
++    public String getPasswordHash() {
++        return passwordHash;
++    }
++
++    public Role getRole() {
++        return role;
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/account/AppUserRepository.java b/src/main/java/edu/campus/rooms/account/AppUserRepository.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca1b9b5d78dd9408f9396356ee8087f60ad2d3ba
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/account/AppUserRepository.java
+@@ -0,0 +1,6 @@
++package edu.campus.rooms.account;
++
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface AppUserRepository extends JpaRepository<AppUser, String> {
++}
+diff --git a/src/main/java/edu/campus/rooms/account/DemoUsers.java b/src/main/java/edu/campus/rooms/account/DemoUsers.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..721beb348489eb7f6b81f4f4cf36715efc8e3bc2
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/account/DemoUsers.java
+@@ -0,0 +1,36 @@
++package edu.campus.rooms.account;
++
++import org.springframework.boot.ApplicationArguments;
++import org.springframework.boot.ApplicationRunner;
++import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
++import org.springframework.security.crypto.password.PasswordEncoder;
++import org.springframework.stereotype.Component;
++
++/** Synthetic accounts for demos and tests. Switch off with app.demo-users=false. */
++@Component
++@ConditionalOnProperty(name = "app.demo-users", havingValue = "true", matchIfMissing = true)
++class DemoUsers implements ApplicationRunner {
++
++    static final String PASSWORD = "demo-pass";
++
++    private final AppUserRepository users;
++    private final PasswordEncoder encoder;
++
++    DemoUsers(AppUserRepository users, PasswordEncoder encoder) {
++        this.users = users;
++        this.encoder = encoder;
++    }
++
++    @Override
++    public void run(ApplicationArguments args) {
++        add("student1", "Student One", Role.STUDENT);
++        add("student2", "Student Two", Role.STUDENT);
++        add("admin", "Library Administrator", Role.ADMIN);
++    }
++
++    private void add(String username, String displayName, Role role) {
++        if (!users.existsById(username)) {
++            users.save(new AppUser(username, displayName, encoder.encode(PASSWORD), role));
++        }
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/account/Role.java b/src/main/java/edu/campus/rooms/account/Role.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..c54340dcc2d54a750b66ed45756082c72f785423
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/account/Role.java
+@@ -0,0 +1,6 @@
++package edu.campus.rooms.account;
++
++public enum Role {
++    STUDENT,
++    ADMIN
++}
+diff --git a/src/main/java/edu/campus/rooms/account/SecurityConfig.java b/src/main/java/edu/campus/rooms/account/SecurityConfig.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..cdb13264fbbcba6f4384097f8e3fd76fb0360635
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/account/SecurityConfig.java
+@@ -0,0 +1,55 @@
++package edu.campus.rooms.account;
++
++import org.springframework.context.annotation.Bean;
++import org.springframework.context.annotation.Configuration;
++import org.springframework.http.HttpStatus;
++import org.springframework.security.config.Customizer;
++import org.springframework.security.config.annotation.web.builders.HttpSecurity;
++import org.springframework.security.core.userdetails.User;
++import org.springframework.security.core.userdetails.UserDetailsService;
++import org.springframework.security.core.userdetails.UsernameNotFoundException;
++import org.springframework.security.crypto.factory.PasswordEncoderFactories;
++import org.springframework.security.crypto.password.PasswordEncoder;
++import org.springframework.security.web.SecurityFilterChain;
++import org.springframework.security.web.authentication.HttpStatusEntryPoint;
++import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
++
++@Configuration
++public class SecurityConfig {
++
++    @Bean
++    SecurityFilterChain security(HttpSecurity http) throws Exception {
++        return http
++                .authorizeHttpRequests(requests -> requests
++                        .requestMatchers("/actuator/health/**", "/styles.css").permitAll()
++                        .requestMatchers("/api/admin/**", "/admin.html").hasRole(Role.ADMIN.name())
++                        .anyRequest().authenticated())
++                // Pages redirect to the login form; API calls get a plain 401 instead.
++                .exceptionHandling(errors -> errors.defaultAuthenticationEntryPointFor(
++                        new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
++                        PathPatternRequestMatcher.withDefaults().matcher("/api/**")))
++                .formLogin(Customizer.withDefaults())
++                .httpBasic(basic -> basic.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
++                // Scripts send credentials on every request, so there is no session to forge.
++                .csrf(csrf -> csrf.spa().ignoringRequestMatchers(request -> {
++                    String header = request.getHeader("Authorization");
++                    return header != null && header.startsWith("Basic ");
++                }))
++                .build();
++    }
++
++    @Bean
++    UserDetailsService userDetailsService(AppUserRepository users) {
++        return username -> users.findById(username)
++                .map(user -> User.withUsername(user.getUsername())
++                        .password(user.getPasswordHash())
++                        .roles(user.getRole().name())
++                        .build())
++                .orElseThrow(() -> new UsernameNotFoundException("Unknown user"));
++    }
++
++    @Bean
++    PasswordEncoder passwordEncoder() {
++        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
++    }
++}
+diff --git a/src/main/resources/db/migration/V2__app_users.sql b/src/main/resources/db/migration/V2__app_users.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..718d5bc61842538111eb9e75b359b7941bee7b01
+--- /dev/null
++++ b/src/main/resources/db/migration/V2__app_users.sql
+@@ -0,0 +1,6 @@
++create table app_users (
++    username      varchar(40)  primary key,
++    display_name  varchar(80)  not null,
++    password_hash varchar(120) not null,
++    role          varchar(20)  not null
++);
+diff --git a/src/test/java/edu/campus/rooms/account/SecurityTest.java b/src/test/java/edu/campus/rooms/account/SecurityTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..7e92df1bd4a77901368ea123f7330b094a960949
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/account/SecurityTest.java
+@@ -0,0 +1,66 @@
++package edu.campus.rooms.account;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
++import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
++import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
++import org.springframework.http.MediaType;
++import org.springframework.test.web.servlet.MockMvc;
++
++@SpringBootTest
++@AutoConfigureMockMvc
++class SecurityTest {
++
++    @Autowired
++    MockMvc mvc;
++
++    @Autowired
++    AppUserRepository users;
++
++    @Test
++    void healthIsPublicButTheApiIsNot() throws Exception {
++        mvc.perform(get("/actuator/health")).andExpect(status().isOk());
++        mvc.perform(get("/api/me")).andExpect(status().isUnauthorized());
++        mvc.perform(get("/").accept(MediaType.TEXT_HTML)).andExpect(status().is3xxRedirection());
++    }
++
++    @Test
++    void reportsTheSignedInUser() throws Exception {
++        mvc.perform(get("/api/me").with(httpBasic("student1", DemoUsers.PASSWORD)))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.username").value("student1"))
++                .andExpect(jsonPath("$.role").value("STUDENT"));
++    }
++
++    @Test
++    void refusesAWrongPassword() throws Exception {
++        mvc.perform(formLogin().user("student1").password("wrong")).andExpect(unauthenticated());
++        mvc.perform(formLogin().user("student1").password(DemoUsers.PASSWORD))
++                .andExpect(authenticated().withUsername("student1"));
++    }
++
++    @Test
++    void keepsStudentsOutOfTheAdminApi() throws Exception {
++        mvc.perform(get("/api/admin/anything").with(httpBasic("student1", DemoUsers.PASSWORD)))
++                .andExpect(status().isForbidden());
++        // Passes the role check, then finds no such page.
++        mvc.perform(get("/api/admin/anything").with(httpBasic("admin", DemoUsers.PASSWORD)))
++                .andExpect(status().isNotFound());
++    }
++
++    @Test
++    void storesOnlyPasswordHashes() {
++        assertThat(users.findById("student1").orElseThrow().getPasswordHash())
++                .startsWith("{bcrypt}")
++                .doesNotContain(DemoUsers.PASSWORD);
++    }
++}

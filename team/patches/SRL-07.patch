@@ -1,0 +1,231 @@
+diff --git a/docs/srs/SRL-07-cancellation.md b/docs/srs/SRL-07-cancellation.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..9bd65e31d0922904f91dd08b5f614c2de2f6a50d
+--- /dev/null
++++ b/docs/srs/SRL-07-cancellation.md
+@@ -0,0 +1,36 @@
++# SRL-07 My reservations and cancellation
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| UR-03 | A student shall be able to see and cancel their own reservations. | User / functional | Course brief, Topic 1 (cancellation) | Must | UR-05 | `CancellationTest` |
++| SR-10 | The system shall let only the owner or an administrator cancel a reservation, and only before it starts. | System / functional, domain rule | Course brief, Topic 1 (cancellation authority) | Must | SR-07, SR-08 | `CancellationTest` |
++
++**Conflict to settle with the client.** Students want to cancel at any time. The administrator wants rooms back early enough for others to use. The baseline allows cancellation until the start time.
++
++## Decision table
++
++| Owner or administrator | Still active | Before the start | Outcome |
++|---|---|---|---|
++| No | any | any | 403 `NOT_YOUR_RESERVATION` |
++| Yes | No | any | 409 `NOT_ACTIVE` |
++| Yes | Yes | No | 409 `ALREADY_STARTED` |
++| Yes | Yes | Yes | Cancelled; the room is free again |
++
++## Form-based specification: cancel a reservation
++
++| Field | Content |
++|---|---|
++| Function | Cancel a reservation |
++| Inputs | Reservation number. The user and role come from the sign-in |
++| Precondition | The user is signed in |
++| Action | Find the reservation, check authority, check status and time, then mark it cancelled |
++| Output | The updated reservation |
++| Postcondition | Status is Cancelled, with who and when recorded |
++| Errors | See the decision table, plus 404 `RESERVATION_NOT_FOUND` |
++
++## Scenario: a plan falls through
++
++**Initial state.** Student 1 holds a reservation for tomorrow.
++**Normal flow.** They open "My reservations" and cancel. The reservation shows as cancelled.
++**Exception.** Student 2 tries to cancel it by number. The system refuses and the reservation stays confirmed.
++**Final state.** The room can be reserved again for that time.
+diff --git a/src/main/java/edu/campus/rooms/reservation/CancellationService.java b/src/main/java/edu/campus/rooms/reservation/CancellationService.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf64fc38d0e9c189d9a40060c38087fea76a7078
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/reservation/CancellationService.java
+@@ -0,0 +1,34 @@
++package edu.campus.rooms.reservation;
++
++import java.time.Clock;
++import java.time.LocalDateTime;
++
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++import edu.campus.rooms.shared.BusinessRuleException;
++
++@Service
++public class CancellationService {
++
++    private final ReservationRepository reservations;
++    private final Clock clock;
++
++    public CancellationService(ReservationRepository reservations, Clock clock) {
++        this.reservations = reservations;
++        this.clock = clock;
++    }
++
++    @Transactional
++    public Reservation cancel(Long id, String username, boolean admin) {
++        Reservation reservation = reservations.findById(id)
++                .orElseThrow(() -> BusinessRuleException.notFound("RESERVATION_NOT_FOUND",
++                        "There is no such reservation."));
++        if (!admin && !reservation.getUsername().equals(username)) {
++            throw BusinessRuleException.forbidden("NOT_YOUR_RESERVATION",
++                    "Only the owner or an administrator can cancel a reservation.");
++        }
++        reservation.cancel(username, LocalDateTime.now(clock));
++        return reservation;
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/reservation/MyReservationsController.java b/src/main/java/edu/campus/rooms/reservation/MyReservationsController.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..747f9304b67544571808fa04d614e02903fd5cae
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/reservation/MyReservationsController.java
+@@ -0,0 +1,36 @@
++package edu.campus.rooms.reservation;
++
++import java.util.List;
++
++import org.springframework.security.core.Authentication;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++@RequestMapping("/api/reservations")
++class MyReservationsController {
++
++    private final ReservationRepository reservations;
++    private final CancellationService cancellations;
++
++    MyReservationsController(ReservationRepository reservations, CancellationService cancellations) {
++        this.reservations = reservations;
++        this.cancellations = cancellations;
++    }
++
++    @GetMapping("/mine")
++    List<ReservationView> mine(Authentication user) {
++        return reservations.findByUsernameOrderByStartsAtAsc(user.getName()).stream()
++                .map(ReservationView::from)
++                .toList();
++    }
++
++    @PostMapping("/{id}/cancel")
++    ReservationView cancel(@PathVariable Long id, Authentication user) {
++        boolean admin = user.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
++        return ReservationView.from(cancellations.cancel(id, user.getName(), admin));
++    }
++}
+diff --git a/src/test/java/edu/campus/rooms/reservation/CancellationTest.java b/src/test/java/edu/campus/rooms/reservation/CancellationTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..9bb70ac12b739b5184cfef57a125ec18e6b9bcbe
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/reservation/CancellationTest.java
+@@ -0,0 +1,101 @@
++package edu.campus.rooms.reservation;
++
++import static edu.campus.rooms.shared.FixedClockConfig.NOW;
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.hamcrest.Matchers.hasSize;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import java.time.LocalDateTime;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
++import org.springframework.context.annotation.Import;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.test.web.servlet.ResultActions;
++import org.springframework.transaction.annotation.Transactional;
++
++import edu.campus.rooms.shared.FixedClockConfig;
++
++@SpringBootTest
++@AutoConfigureMockMvc
++@Import(FixedClockConfig.class)
++@Transactional
++class CancellationTest {
++
++    @Autowired
++    MockMvc mvc;
++
++    @Autowired
++    ReservationRepository reservations;
++
++    private Reservation reservationOfStudent1(LocalDateTime start) {
++        return reservations.saveAndFlush(
++                Reservation.confirmed(1L, "student1", start, start.plusHours(1), NOW.minusDays(1)));
++    }
++
++    private ResultActions cancel(Long id, String username, String role) throws Exception {
++        return mvc.perform(post("/api/reservations/{id}/cancel", id).with(user(username).roles(role)).with(csrf()));
++    }
++
++    @Test
++    void theOwnerCanCancel() throws Exception {
++        Reservation reservation = reservationOfStudent1(NOW.plusDays(1));
++
++        cancel(reservation.getId(), "student1", "STUDENT")
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.status").value("CANCELLED"));
++
++        assertThat(reservation.getCancelledBy()).isEqualTo("student1");
++    }
++
++    @Test
++    void anotherStudentCannotCancel() throws Exception {
++        Reservation reservation = reservationOfStudent1(NOW.plusDays(1));
++
++        cancel(reservation.getId(), "student2", "STUDENT")
++                .andExpect(status().isForbidden())
++                .andExpect(jsonPath("$.code").value("NOT_YOUR_RESERVATION"));
++
++        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
++    }
++
++    @Test
++    void anAdministratorCanCancelForAStudent() throws Exception {
++        Reservation reservation = reservationOfStudent1(NOW.plusDays(1));
++
++        cancel(reservation.getId(), "admin", "ADMIN").andExpect(status().isOk());
++
++        assertThat(reservation.getCancelledBy()).isEqualTo("admin");
++    }
++
++    @Test
++    void cancellationEndsExactlyAtTheStart() throws Exception {
++        cancel(reservationOfStudent1(NOW.plusMinutes(1)).getId(), "student1", "STUDENT").andExpect(status().isOk());
++        cancel(reservationOfStudent1(NOW).getId(), "student1", "STUDENT")
++                .andExpect(status().isConflict())
++                .andExpect(jsonPath("$.code").value("ALREADY_STARTED"));
++    }
++
++    @Test
++    void anUnknownReservationIsReported() throws Exception {
++        cancel(999L, "student1", "STUDENT").andExpect(status().isNotFound());
++    }
++
++    @Test
++    void studentsSeeOnlyTheirOwnReservations() throws Exception {
++        reservationOfStudent1(NOW.plusDays(1));
++
++        mvc.perform(get("/api/reservations/mine").with(user("student1")))
++                .andExpect(jsonPath("$", hasSize(1)))
++                .andExpect(jsonPath("$[0].username").value("student1"));
++        mvc.perform(get("/api/reservations/mine").with(user("student2")))
++                .andExpect(jsonPath("$", hasSize(0)));
++    }
++}

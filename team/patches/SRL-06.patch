@@ -1,0 +1,482 @@
+diff --git a/docs/srs/SRL-06-booking.md b/docs/srs/SRL-06-booking.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..f78c102690fb2eb1da38b09130fb040a2072c2ab
+--- /dev/null
++++ b/docs/srs/SRL-06-booking.md
+@@ -0,0 +1,57 @@
++# SRL-06 Reserving a room
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| UR-02 | A student shall be able to reserve a free room for a chosen time. | User / functional | Course brief, Topic 1 | Must | UR-05 | `BookingControllerTest` |
++| SR-09 | When several requests for overlapping times of one room arrive together, the system shall accept exactly one and refuse the others with `SLOT_TAKEN`. | System / functional, domain rule | Course brief, Topic 1 (simultaneous requests) | Must | SR-02 | `ConcurrentBookingTest` |
++| NFR-02 | With 20 simultaneous requests for the same room and time, exactly 1 reservation shall exist afterwards. | System / non-functional (integrity) | Derived from SR-09 | Must | SR-09 | `ConcurrentBookingTest` |
++
++## Form-based specification: reserve a room
++
++| Field | Content |
++|---|---|
++| Function | Reserve a room |
++| Inputs | Room, start, end. The user comes from the sign-in, never from the request body |
++| Precondition | The user is signed in |
++| Action | 1. Check interval, opening hours, duration. 2. Lock the room. 3. Check the room is open. 4. Run the additional booking rules. 5. Check for overlap. 6. Store the reservation |
++| Output | The new reservation, HTTP 201 |
++| Postcondition | One more active reservation, or nothing changed if any check failed |
++| Errors | `INVALID_INTERVAL`, `START_IN_PAST`, `OUTSIDE_OPENING_HOURS`, `DURATION_TOO_LONG` (400), `ROOM_NOT_FOUND` (404), `ROOM_CLOSED`, `SLOT_TAKEN` (409) |
++
++## Scenario: two students want the same room
++
++**Initial state.** Study Room A is free tomorrow from 10:00 to 11:00. Two students send the request at the same moment.
++
++```mermaid
++sequenceDiagram
++    actor S1 as Student 1
++    actor S2 as Student 2
++    participant B as BookingService
++    participant DB as Database
++    S1->>B: book(Room A, 10:00-11:00)
++    S2->>B: book(Room A, 10:00-11:00)
++    B->>DB: lock Room A for Student 1
++    B->>DB: lock Room A for Student 2 (waits)
++    B->>DB: no overlap, insert, commit
++    DB-->>S1: confirmed
++    Note over DB: the lock is released
++    B->>DB: overlap found for Student 2
++    B-->>S2: 409 SLOT_TAKEN
++```
++
++**Final state.** One reservation, owned by whichever request got the lock first.
++
++## Decision: lock the room row
++
++| Option | For | Against |
++|---|---|---|
++| Lock the room row (chosen) | Short, works on H2 and PostgreSQL, covers rules that need a count | Bookings of one room wait for each other |
++| Database exclusion constraint | Strongest guarantee | PostgreSQL only, so our tests could not use H2 |
++| Check without a lock | Simplest | Two requests can both see a free room |
++
++## Acceptance criteria
++
++1. A free room is reserved and confirmed.
++2. With a booking from 10:00 to 11:00, a request for 10:30–11:30 is refused, the first booking is unchanged and nothing new is stored.
++3. A request for 11:00–12:00 is accepted.
++4. After cancellation the same time can be reserved again.
+diff --git a/src/main/java/edu/campus/rooms/booking/BookingController.java b/src/main/java/edu/campus/rooms/booking/BookingController.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..c3365a1bc7453040cc8e82ba82819234ce79f816
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/booking/BookingController.java
+@@ -0,0 +1,35 @@
++package edu.campus.rooms.booking;
++
++import java.security.Principal;
++import java.time.LocalDateTime;
++
++import org.springframework.http.HttpStatus;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.ResponseStatus;
++import org.springframework.web.bind.annotation.RestController;
++
++import edu.campus.rooms.reservation.ReservationView;
++import edu.campus.rooms.reservation.TimeSlot;
++import jakarta.validation.Valid;
++import jakarta.validation.constraints.NotNull;
++
++@RestController
++class BookingController {
++
++    private final BookingService bookings;
++
++    BookingController(BookingService bookings) {
++        this.bookings = bookings;
++    }
++
++    record BookingRequest(@NotNull Long roomId, @NotNull LocalDateTime startsAt, @NotNull LocalDateTime endsAt) {
++    }
++
++    @PostMapping("/api/reservations")
++    @ResponseStatus(HttpStatus.CREATED)
++    ReservationView book(@Valid @RequestBody BookingRequest request, Principal principal) {
++        TimeSlot slot = new TimeSlot(request.startsAt(), request.endsAt());
++        return ReservationView.from(bookings.book(request.roomId(), principal.getName(), slot));
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/booking/BookingRule.java b/src/main/java/edu/campus/rooms/booking/BookingRule.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..645ab81dbccdabdfd6573013a0b6df52ea6d20cb
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/booking/BookingRule.java
+@@ -0,0 +1,13 @@
++package edu.campus.rooms.booking;
++
++import edu.campus.rooms.reservation.TimeSlot;
++import edu.campus.rooms.room.Room;
++
++/**
++ * An extra condition for a new reservation. Every Spring bean of this type runs inside the booking
++ * transaction, after the room is locked. Throw a BusinessRuleException to refuse the booking.
++ */
++public interface BookingRule {
++
++    void check(Room room, String username, TimeSlot slot);
++}
+diff --git a/src/main/java/edu/campus/rooms/booking/BookingService.java b/src/main/java/edu/campus/rooms/booking/BookingService.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4b8264bba04e21ab3cb26094319e1642f45b236e
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/booking/BookingService.java
+@@ -0,0 +1,54 @@
++package edu.campus.rooms.booking;
++
++import java.time.Clock;
++import java.time.LocalDateTime;
++import java.util.List;
++
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++import edu.campus.rooms.reservation.Reservation;
++import edu.campus.rooms.reservation.ReservationRepository;
++import edu.campus.rooms.reservation.ReservationStatus;
++import edu.campus.rooms.reservation.TimeSlot;
++import edu.campus.rooms.room.Room;
++import edu.campus.rooms.room.RoomRepository;
++import edu.campus.rooms.shared.BusinessRuleException;
++
++@Service
++public class BookingService {
++
++    private final RoomRepository rooms;
++    private final ReservationRepository reservations;
++    private final BookingPolicy policy;
++    private final List<BookingRule> rules;
++    private final Clock clock;
++
++    public BookingService(RoomRepository rooms, ReservationRepository reservations, BookingPolicy policy,
++            List<BookingRule> rules, Clock clock) {
++        this.rooms = rooms;
++        this.reservations = reservations;
++        this.policy = policy;
++        this.rules = rules;
++        this.clock = clock;
++    }
++
++    @Transactional
++    public Reservation book(Long roomId, String username, TimeSlot slot) {
++        policy.check(slot.start(), slot.end());
++
++        // The lock comes before the overlap check. Without it, two requests could both see a free room.
++        Room room = rooms.findForUpdate(roomId)
++                .orElseThrow(() -> BusinessRuleException.notFound("ROOM_NOT_FOUND", "There is no such room."));
++        if (!room.isActive()) {
++            throw BusinessRuleException.conflict("ROOM_CLOSED", "This room is closed for reservations.");
++        }
++        rules.forEach(rule -> rule.check(room, username, slot));
++        if (!reservations.findOverlapping(roomId, slot.start(), slot.end(), ReservationStatus.active()).isEmpty()) {
++            throw BusinessRuleException.conflict("SLOT_TAKEN", "The room is already reserved at that time.");
++        }
++
++        LocalDateTime now = LocalDateTime.now(clock);
++        return reservations.save(Reservation.confirmed(roomId, username, slot.start(), slot.end(), now));
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/room/RoomRepository.java b/src/main/java/edu/campus/rooms/room/RoomRepository.java
+index e30c1fb382cd48d7078fc55b2b511ea4b35915bf..202af09f3e9b28b0825cd4febecf7a82cb32517a 100644
+--- a/src/main/java/edu/campus/rooms/room/RoomRepository.java
++++ b/src/main/java/edu/campus/rooms/room/RoomRepository.java
+@@ -1,12 +1,22 @@
+ package edu.campus.rooms.room;
+ 
+ import java.util.List;
++import java.util.Optional;
+ 
+ import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Lock;
++import org.springframework.data.jpa.repository.Query;
++
++import jakarta.persistence.LockModeType;
+ 
+ public interface RoomRepository extends JpaRepository<Room, Long> {
+ 
+     List<Room> findAllByOrderByNameAsc();
+ 
+     List<Room> findByCategoryOrderByNameAsc(RoomCategory category);
++
++    /** Locks the room row until the transaction ends, so bookings of one room run one at a time. */
++    @Lock(LockModeType.PESSIMISTIC_WRITE)
++    @Query("select r from Room r where r.id = :id")
++    Optional<Room> findForUpdate(Long id);
+ }
+diff --git a/src/main/resources/db/migration/V4__reservation_integrity.sql b/src/main/resources/db/migration/V4__reservation_integrity.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..1da61696be634457d87306e653315f0dcf2c3765
+--- /dev/null
++++ b/src/main/resources/db/migration/V4__reservation_integrity.sql
+@@ -0,0 +1,4 @@
++alter table reservations add constraint fk_reservation_room foreign key (room_id) references rooms (id);
++alter table reservations add constraint fk_reservation_user foreign key (username) references app_users (username);
++alter table reservations add constraint ck_reservation_interval check (ends_at > starts_at);
++create index ix_reservation_room_start on reservations (room_id, starts_at);
+diff --git a/src/test/java/edu/campus/rooms/booking/BookingControllerTest.java b/src/test/java/edu/campus/rooms/booking/BookingControllerTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..1bf1229c608a71d67137d3a4dbed66dcccac02cf
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/booking/BookingControllerTest.java
+@@ -0,0 +1,60 @@
++package edu.campus.rooms.booking;
++
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
++import org.springframework.context.annotation.Import;
++import org.springframework.http.MediaType;
++import org.springframework.security.test.context.support.WithMockUser;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.test.web.servlet.ResultActions;
++import org.springframework.transaction.annotation.Transactional;
++
++import edu.campus.rooms.shared.FixedClockConfig;
++
++@SpringBootTest
++@AutoConfigureMockMvc
++@Import(FixedClockConfig.class)
++@Transactional
++@WithMockUser("student1")
++class BookingControllerTest {
++
++    @Autowired
++    MockMvc mvc;
++
++    private ResultActions send(String json) throws Exception {
++        return mvc.perform(post("/api/reservations").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json));
++    }
++
++    @Test
++    void createsAReservationForTheSignedInUser() throws Exception {
++        send("""
++                {"roomId": 1, "startsAt": "2027-03-02T10:00", "endsAt": "2027-03-02T11:00", "username": "admin"}
++                """)
++                .andExpect(status().isCreated())
++                .andExpect(jsonPath("$.id").isNumber())
++                .andExpect(jsonPath("$.username").value("student1"))
++                .andExpect(jsonPath("$.status").value("CONFIRMED"));
++    }
++
++    @Test
++    void explainsWhichRuleWasBroken() throws Exception {
++        send("""
++                {"roomId": 1, "startsAt": "2027-03-02T11:00", "endsAt": "2027-03-02T10:00"}
++                """)
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.code").value("INVALID_INTERVAL"));
++    }
++
++    @Test
++    void refusesIncompleteRequests() throws Exception {
++        send("{\"roomId\": 1}").andExpect(status().isBadRequest());
++        send("not json").andExpect(status().isBadRequest());
++    }
++}
+diff --git a/src/test/java/edu/campus/rooms/booking/BookingServiceTest.java b/src/test/java/edu/campus/rooms/booking/BookingServiceTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4680c1c4975c5b5dbb4b0cda0c4589a8cd1ba047
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/booking/BookingServiceTest.java
+@@ -0,0 +1,105 @@
++package edu.campus.rooms.booking;
++
++import static edu.campus.rooms.shared.FixedClockConfig.NOW;
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++import java.time.LocalDateTime;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.context.annotation.Import;
++import org.springframework.transaction.annotation.Transactional;
++
++import edu.campus.rooms.reservation.Reservation;
++import edu.campus.rooms.reservation.ReservationRepository;
++import edu.campus.rooms.reservation.ReservationStatus;
++import edu.campus.rooms.reservation.TimeSlot;
++import edu.campus.rooms.room.RoomCategory;
++import edu.campus.rooms.room.RoomRepository;
++import edu.campus.rooms.shared.BusinessRuleException;
++import edu.campus.rooms.shared.FixedClockConfig;
++
++@SpringBootTest
++@Import(FixedClockConfig.class)
++@Transactional
++class BookingServiceTest {
++
++    private static final LocalDateTime TEN = NOW.plusDays(1).withHour(10);
++
++    @Autowired
++    BookingService bookings;
++
++    @Autowired
++    RoomRepository rooms;
++
++    @Autowired
++    ReservationRepository reservations;
++
++    private Long roomOf(RoomCategory category) {
++        return rooms.findByCategoryOrderByNameAsc(category).getFirst().getId();
++    }
++
++    private static TimeSlot minutes(int from, int to) {
++        return new TimeSlot(TEN.plusMinutes(from), TEN.plusMinutes(to));
++    }
++
++    private void assertRefused(String code, Runnable booking) {
++        assertThatThrownBy(booking::run)
++                .isInstanceOfSatisfying(BusinessRuleException.class, e -> assertThat(e.code()).isEqualTo(code));
++    }
++
++    @Test
++    void confirmsAFreeStudyRoom() {
++        Reservation saved = bookings.book(roomOf(RoomCategory.STUDY_ROOM), "student1", minutes(0, 60));
++
++        assertThat(saved.getId()).isNotNull();
++        assertThat(saved.getUsername()).isEqualTo("student1");
++        assertThat(saved.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
++    }
++
++    @Test
++    void confirmsALaboratoryImmediately() {
++        Reservation saved = bookings.book(roomOf(RoomCategory.LABORATORY), "student1", minutes(0, 60));
++
++        assertThat(saved.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
++    }
++
++    @Test
++    void refusesAnOverlapAndKeepsTheExistingReservation() {
++        Long room = roomOf(RoomCategory.STUDY_ROOM);
++        Reservation existing = bookings.book(room, "student1", minutes(0, 60));
++
++        assertRefused("SLOT_TAKEN", () -> bookings.book(room, "student2", minutes(30, 90)));
++
++        assertThat(reservations.findAll()).containsExactly(existing);
++        assertThat(existing.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
++    }
++
++    @Test
++    void acceptsAdjacentReservations() {
++        Long room = roomOf(RoomCategory.STUDY_ROOM);
++        bookings.book(room, "student1", minutes(0, 60));
++        bookings.book(room, "student2", minutes(60, 120));
++
++        assertThat(reservations.count()).isEqualTo(2);
++    }
++
++    @Test
++    void aCancelledReservationFreesTheRoom() {
++        Long room = roomOf(RoomCategory.STUDY_ROOM);
++        bookings.book(room, "student1", minutes(0, 60)).cancel("student1", NOW);
++
++        Reservation second = bookings.book(room, "student2", minutes(0, 60));
++
++        assertThat(second.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
++    }
++
++    @Test
++    void refusesAnUnknownRoomAndBrokenPolicies() {
++        assertRefused("ROOM_NOT_FOUND", () -> bookings.book(999L, "student1", minutes(0, 60)));
++        assertRefused("DURATION_TOO_LONG",
++                () -> bookings.book(roomOf(RoomCategory.STUDY_ROOM), "student1", minutes(0, 181)));
++    }
++}
+diff --git a/src/test/java/edu/campus/rooms/booking/ConcurrentBookingTest.java b/src/test/java/edu/campus/rooms/booking/ConcurrentBookingTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..bd1cef73e7e6c6f86f422cfaff3867fe854d7b14
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/booking/ConcurrentBookingTest.java
+@@ -0,0 +1,79 @@
++package edu.campus.rooms.booking;
++
++import static edu.campus.rooms.shared.FixedClockConfig.NOW;
++import static org.assertj.core.api.Assertions.assertThat;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.concurrent.Callable;
++import java.util.concurrent.CountDownLatch;
++import java.util.concurrent.Executors;
++import java.util.concurrent.Future;
++
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.context.annotation.Import;
++
++import edu.campus.rooms.reservation.ReservationRepository;
++import edu.campus.rooms.reservation.TimeSlot;
++import edu.campus.rooms.room.RoomCategory;
++import edu.campus.rooms.room.RoomRepository;
++import edu.campus.rooms.shared.BusinessRuleException;
++import edu.campus.rooms.shared.FixedClockConfig;
++
++/** NFR-02. Not transactional: each thread must commit for the race to be real. */
++@SpringBootTest
++@Import(FixedClockConfig.class)
++class ConcurrentBookingTest {
++
++    private static final int REQUESTS = 20;
++
++    @Autowired
++    BookingService bookings;
++
++    @Autowired
++    RoomRepository rooms;
++
++    @Autowired
++    ReservationRepository reservations;
++
++    @AfterEach
++    void cleanUp() {
++        reservations.deleteAll();
++    }
++
++    @Test
++    void onlyOneOfManySimultaneousRequestsWins() throws Exception {
++        Long room = rooms.findByCategoryOrderByNameAsc(RoomCategory.STUDY_ROOM).getFirst().getId();
++        TimeSlot slot = new TimeSlot(NOW.plusDays(1), NOW.plusDays(1).plusHours(1));
++        CountDownLatch start = new CountDownLatch(1);
++
++        List<String> outcomes = new ArrayList<>();
++        try (var threads = Executors.newFixedThreadPool(REQUESTS)) {
++            List<Future<String>> futures = new ArrayList<>();
++            for (int i = 0; i < REQUESTS; i++) {
++                String user = i % 2 == 0 ? "student1" : "student2";
++                Callable<String> request = () -> {
++                    start.await();
++                    try {
++                        bookings.book(room, user, slot);
++                        return "BOOKED";
++                    } catch (BusinessRuleException e) {
++                        return e.code();
++                    }
++                };
++                futures.add(threads.submit(request));
++            }
++            start.countDown();
++            for (Future<String> future : futures) {
++                outcomes.add(future.get());
++            }
++        }
++
++        assertThat(outcomes).filteredOn("BOOKED"::equals).hasSize(1);
++        assertThat(outcomes).filteredOn("SLOT_TAKEN"::equals).hasSize(REQUESTS - 1);
++        assertThat(reservations.count()).isEqualTo(1);
++    }
++}

@@ -1,0 +1,368 @@
+diff --git a/docs/srs/SRL-05-reservation-lifecycle.md b/docs/srs/SRL-05-reservation-lifecycle.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..4269d23325fc7ac13c64a69a39db7183488f7151
+--- /dev/null
++++ b/docs/srs/SRL-05-reservation-lifecycle.md
+@@ -0,0 +1,54 @@
++# SRL-05 Reservation lifecycle
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| SR-08 | The system shall allow only the status changes shown below, and a cancelled reservation shall no longer occupy its room. | System / functional | Course brief, Topic 1 (cancelled reservations) | Must | SR-01 | `ReservationTest`, `ReservationRepositoryTest` |
++
++**Rationale.** Cancelled reservations are kept, not deleted, so administrators can see who cancelled and when.
++
++## State diagram, baseline version
++
++```mermaid
++stateDiagram-v2
++    [*] --> Confirmed: reserve
++    Confirmed --> Cancelled: cancel, before the start
++    Cancelled --> [*]
++    Confirmed --> [*]: end time passes
++```
++
++## Core domain
++
++```mermaid
++classDiagram
++    class Room {
++        name
++        category
++        capacity
++        active
++    }
++    class Reservation {
++        startsAt
++        endsAt
++        status
++        cancel(by, now)
++    }
++    class AppUser {
++        username
++        role
++    }
++    class TimeSlot {
++        start
++        end
++        overlaps(other)
++    }
++    Room "1" --> "0..*" Reservation : is reserved by
++    AppUser "1" --> "0..*" Reservation : owns
++    Reservation ..> TimeSlot : interval rules
++```
++
++## Acceptance criteria
++
++1. Cancelling stores who cancelled and when.
++2. A second cancellation is refused with `NOT_ACTIVE` and changes nothing.
++3. Cancelling at or after the start is refused with `ALREADY_STARTED`.
++4. A cancelled reservation does not appear in an overlap search.
+diff --git a/src/main/java/edu/campus/rooms/reservation/Reservation.java b/src/main/java/edu/campus/rooms/reservation/Reservation.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..cd3ce523647d4fe32405f43145fcf00a6fdeeb99
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/reservation/Reservation.java
+@@ -0,0 +1,112 @@
++package edu.campus.rooms.reservation;
++
++import java.time.LocalDateTime;
++
++import edu.campus.rooms.shared.BusinessRuleException;
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.EnumType;
++import jakarta.persistence.Enumerated;
++import jakarta.persistence.GeneratedValue;
++import jakarta.persistence.GenerationType;
++import jakarta.persistence.Id;
++import jakarta.persistence.Table;
++import jakarta.persistence.Version;
++
++/** Status changes only through methods here, so no caller can skip a lifecycle rule. */
++@Entity
++@Table(name = "reservations")
++public class Reservation {
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.IDENTITY)
++    private Long id;
++
++    @Column(nullable = false)
++    private Long roomId;
++
++    @Column(nullable = false)
++    private String username;
++
++    @Column(nullable = false)
++    private LocalDateTime startsAt;
++
++    @Column(nullable = false)
++    private LocalDateTime endsAt;
++
++    @Enumerated(EnumType.STRING)
++    @Column(nullable = false)
++    private ReservationStatus status;
++
++    @Column(nullable = false)
++    private LocalDateTime createdAt;
++
++    private String cancelledBy;
++
++    private LocalDateTime cancelledAt;
++
++    @Version
++    private long version;
++
++    protected Reservation() {
++    }
++
++    private Reservation(Long roomId, String username, LocalDateTime startsAt, LocalDateTime endsAt,
++            ReservationStatus status, LocalDateTime createdAt) {
++        this.roomId = roomId;
++        this.username = username;
++        this.startsAt = startsAt;
++        this.endsAt = endsAt;
++        this.status = status;
++        this.createdAt = createdAt;
++    }
++
++    public static Reservation confirmed(Long roomId, String username, LocalDateTime startsAt, LocalDateTime endsAt,
++            LocalDateTime createdAt) {
++        return new Reservation(roomId, username, startsAt, endsAt, ReservationStatus.CONFIRMED, createdAt);
++    }
++
++    public void cancel(String cancelledBy, LocalDateTime now) {
++        if (!status.isActive()) {
++            throw BusinessRuleException.conflict("NOT_ACTIVE", "This reservation is already closed.");
++        }
++        if (!now.isBefore(startsAt)) {
++            throw BusinessRuleException.conflict("ALREADY_STARTED", "A reservation cannot be cancelled after it starts.");
++        }
++        this.status = ReservationStatus.CANCELLED;
++        this.cancelledBy = cancelledBy;
++        this.cancelledAt = now;
++    }
++
++    public Long getId() {
++        return id;
++    }
++
++    public Long getRoomId() {
++        return roomId;
++    }
++
++    public String getUsername() {
++        return username;
++    }
++
++    public LocalDateTime getStartsAt() {
++        return startsAt;
++    }
++
++    public LocalDateTime getEndsAt() {
++        return endsAt;
++    }
++
++    public ReservationStatus getStatus() {
++        return status;
++    }
++
++    public String getCancelledBy() {
++        return cancelledBy;
++    }
++
++    public LocalDateTime getCancelledAt() {
++        return cancelledAt;
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/reservation/ReservationRepository.java b/src/main/java/edu/campus/rooms/reservation/ReservationRepository.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..73f0a3aab0e420f0ac4238aacea7a63fc1caac31
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/reservation/ReservationRepository.java
+@@ -0,0 +1,26 @@
++package edu.campus.rooms.reservation;
++
++import java.time.LocalDateTime;
++import java.util.Collection;
++import java.util.List;
++
++import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Query;
++
++public interface ReservationRepository extends JpaRepository<Reservation, Long> {
++
++    /** Reservations of one room that share at least one instant with [from, to). */
++    @Query("""
++            select r from Reservation r
++            where r.roomId = :roomId and r.status in :statuses
++              and r.startsAt < :to and r.endsAt > :from
++            order by r.startsAt
++            """)
++    List<Reservation> findOverlapping(Long roomId, LocalDateTime from, LocalDateTime to,
++            Collection<ReservationStatus> statuses);
++
++    List<Reservation> findByUsernameOrderByStartsAtAsc(String username);
++
++    List<Reservation> findByStartsAtGreaterThanEqualAndStartsAtLessThanOrderByStartsAtAscIdAsc(
++            LocalDateTime from, LocalDateTime to);
++}
+diff --git a/src/main/java/edu/campus/rooms/reservation/ReservationStatus.java b/src/main/java/edu/campus/rooms/reservation/ReservationStatus.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..234b59b0f98340ab68f0c23d096a500af43434c3
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/reservation/ReservationStatus.java
+@@ -0,0 +1,18 @@
++package edu.campus.rooms.reservation;
++
++import java.util.EnumSet;
++import java.util.Set;
++
++public enum ReservationStatus {
++    CONFIRMED,
++    CANCELLED;
++
++    /** Statuses that keep the room occupied. */
++    public static Set<ReservationStatus> active() {
++        return EnumSet.of(CONFIRMED);
++    }
++
++    public boolean isActive() {
++        return active().contains(this);
++    }
++}
+diff --git a/src/main/java/edu/campus/rooms/reservation/ReservationView.java b/src/main/java/edu/campus/rooms/reservation/ReservationView.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..8f4f34ab1f7c6fb383e25b6a0d24b9623643446a
+--- /dev/null
++++ b/src/main/java/edu/campus/rooms/reservation/ReservationView.java
+@@ -0,0 +1,12 @@
++package edu.campus.rooms.reservation;
++
++import java.time.LocalDateTime;
++
++public record ReservationView(Long id, Long roomId, String username, LocalDateTime startsAt, LocalDateTime endsAt,
++        ReservationStatus status) {
++
++    public static ReservationView from(Reservation reservation) {
++        return new ReservationView(reservation.getId(), reservation.getRoomId(), reservation.getUsername(),
++                reservation.getStartsAt(), reservation.getEndsAt(), reservation.getStatus());
++    }
++}
+diff --git a/src/main/resources/db/migration/V3__reservations.sql b/src/main/resources/db/migration/V3__reservations.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..38876b2ff83f20f6fe3b743889f27987604e8187
+--- /dev/null
++++ b/src/main/resources/db/migration/V3__reservations.sql
+@@ -0,0 +1,12 @@
++create table reservations (
++    id           bigint generated by default as identity primary key,
++    room_id      bigint      not null,
++    username     varchar(40) not null,
++    starts_at    timestamp   not null,
++    ends_at      timestamp   not null,
++    status       varchar(20) not null,
++    created_at   timestamp   not null,
++    cancelled_by varchar(40),
++    cancelled_at timestamp,
++    version      bigint      not null default 0
++);
+diff --git a/src/test/java/edu/campus/rooms/reservation/ReservationRepositoryTest.java b/src/test/java/edu/campus/rooms/reservation/ReservationRepositoryTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..1161c5d2efc801b36ef01a517c102bde6e8aa897
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/reservation/ReservationRepositoryTest.java
+@@ -0,0 +1,43 @@
++package edu.campus.rooms.reservation;
++
++import static edu.campus.rooms.shared.FixedClockConfig.NOW;
++import static org.assertj.core.api.Assertions.assertThat;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.transaction.annotation.Transactional;
++
++/** Integration test: the overlap query must agree with the half-open interval rule. */
++@SpringBootTest
++@Transactional
++class ReservationRepositoryTest {
++
++    @Autowired
++    ReservationRepository reservations;
++
++    private Reservation save(long roomId, int startHour, int endHour) {
++        return reservations.saveAndFlush(Reservation.confirmed(roomId, "student1",
++                NOW.plusHours(startHour), NOW.plusHours(endHour), NOW));
++    }
++
++    @Test
++    void findsOverlapsButNotNeighbours() {
++        save(1, 0, 1);
++        Reservation wanted = save(1, 1, 2);
++        save(1, 2, 3);
++        save(2, 1, 2);
++
++        assertThat(reservations.findOverlapping(1L, NOW.plusHours(1), NOW.plusHours(2), ReservationStatus.active()))
++                .extracting(Reservation::getId)
++                .containsExactly(wanted.getId());
++    }
++
++    @Test
++    void ignoresCancelledReservations() {
++        save(1, 1, 2).cancel("student1", NOW);
++        reservations.flush();
++
++        assertThat(reservations.findOverlapping(1L, NOW, NOW.plusHours(5), ReservationStatus.active())).isEmpty();
++    }
++}
+diff --git a/src/test/java/edu/campus/rooms/reservation/ReservationTest.java b/src/test/java/edu/campus/rooms/reservation/ReservationTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4328d666e4d5db0cfbc171606204a1bd2a0e6575
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/reservation/ReservationTest.java
+@@ -0,0 +1,43 @@
++package edu.campus.rooms.reservation;
++
++import static edu.campus.rooms.shared.FixedClockConfig.NOW;
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++import org.junit.jupiter.api.Test;
++
++import edu.campus.rooms.shared.BusinessRuleException;
++
++class ReservationTest {
++
++    private final Reservation reservation =
++            Reservation.confirmed(1L, "student1", NOW.plusHours(1), NOW.plusHours(2), NOW);
++
++    @Test
++    void cancellingRecordsWhoAndWhen() {
++        reservation.cancel("admin", NOW);
++
++        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CANCELLED);
++        assertThat(reservation.getStatus().isActive()).isFalse();
++        assertThat(reservation.getCancelledBy()).isEqualTo("admin");
++        assertThat(reservation.getCancelledAt()).isEqualTo(NOW);
++    }
++
++    @Test
++    void cannotBeCancelledTwice() {
++        reservation.cancel("student1", NOW);
++
++        assertThatThrownBy(() -> reservation.cancel("admin", NOW))
++                .isInstanceOfSatisfying(BusinessRuleException.class,
++                        e -> assertThat(e.code()).isEqualTo("NOT_ACTIVE"));
++        assertThat(reservation.getCancelledBy()).isEqualTo("student1");
++    }
++
++    @Test
++    void cannotBeCancelledFromTheStartTimeOn() {
++        assertThatThrownBy(() -> reservation.cancel("student1", NOW.plusHours(1)))
++                .isInstanceOfSatisfying(BusinessRuleException.class,
++                        e -> assertThat(e.code()).isEqualTo("ALREADY_STARTED"));
++        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
++    }
++}

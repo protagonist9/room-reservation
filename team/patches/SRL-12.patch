@@ -1,0 +1,202 @@
+diff --git a/docs/srs/SRL-12-student-page.md b/docs/srs/SRL-12-student-page.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..1a443e48aa257c26372ff31ff52717444767c24e
+--- /dev/null
++++ b/docs/srs/SRL-12-student-page.md
+@@ -0,0 +1,22 @@
++# SRL-12 Student page
++
++| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
++|---|---|---|---|---|---|---|
++| UR-01, UR-02, UR-03 | See SRL-06, SRL-07 and SRL-08. This page makes them usable without API tools. | User / functional | Course brief, Topic 1 | Must | – | `StudentPageTest` and the usability check |
++| NFR-04 | At least 4 of 5 students who have never seen the system shall reserve a given room and time, and then cancel it, within 3 minutes and without help. | System / non-functional (usability) | Team analysis | Should | UR-02, UR-03 | Usability session below |
++
++## Usability session
++
++Ask people outside the team. Give them the task, do not help, and write down what you see.
++
++> Task: Reserve Study Room B tomorrow from 14:00 to 15:00. Then cancel it.
++
++| Participant (no names) | Date | Minutes | Done without help | What confused them |
++|---|---|---|---|---|
++| | | | | |
++
++## Decision: plain HTML and JavaScript
++
++There are two small pages, so a front-end framework would add a second build and a second test setup without helping the booking rules. Rules stay on the server. The page only shows the server's message.
++
++**Limitation.** Page behavior is checked by hand. The server rules behind it are tested automatically.
+diff --git a/src/main/resources/static/index.html b/src/main/resources/static/index.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..916a786d6eda6efb32619817aca9b4a4769eb2ab
+--- /dev/null
++++ b/src/main/resources/static/index.html
+@@ -0,0 +1,43 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <title>Reserve a room</title>
++  <link rel="stylesheet" href="styles.css">
++</head>
++<body>
++  <header>
++    <h1>Study rooms and laboratories</h1>
++    <span id="user"></span>
++    <a id="admin-link" href="admin.html" hidden>Administration</a>
++    <button type="button" id="sign-out">Sign out</button>
++  </header>
++  <main>
++    <p id="message" role="status"></p>
++
++    <section>
++      <h2>Reserve a room</h2>
++      <form id="booking">
++        <label>Room <select id="room" required></select></label>
++        <label>Date <input id="date" type="date" required></label>
++        <label>From <input id="from" type="time" required></label>
++        <label>To <input id="to" type="time" required></label>
++        <button class="primary">Reserve</button>
++      </form>
++      <p>Free on this day: <strong id="free"></strong></p>
++    </section>
++
++    <section>
++      <h2>My reservations</h2>
++      <table>
++        <thead><tr><th>Room</th><th>Date</th><th>Time</th><th>Status</th><th></th></tr></thead>
++        <tbody id="mine"></tbody>
++      </table>
++      <p id="none" hidden>You have no reservations yet.</p>
++    </section>
++  </main>
++  <script src="api.js"></script>
++  <script src="student.js"></script>
++</body>
++</html>
+diff --git a/src/main/resources/static/student.js b/src/main/resources/static/student.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f58589963a88e54ffc8c44f64cbd0256d8b5937d
+--- /dev/null
++++ b/src/main/resources/static/student.js
+@@ -0,0 +1,74 @@
++const field = id => document.getElementById(id);
++const roomNames = new Map();
++
++async function loadRooms() {
++  for (const room of await api('/api/rooms')) {
++    roomNames.set(room.id, room.name);
++    if (!room.active) continue;
++    const label = `${room.name} (${room.capacity} seats)`;
++    field('room').append(new Option(label, room.id));
++  }
++}
++
++async function loadAvailability() {
++  if (!field('room').value || !field('date').value) return;
++  const { free } = await api(`/api/rooms/${field('room').value}/availability?date=${field('date').value}`);
++  field('free').textContent = free.length
++    ? free.map(slot => `${time(slot.start)}–${time(slot.end)}`).join(', ')
++    : 'no free time';
++}
++
++async function loadMine() {
++  const mine = await api('/api/reservations/mine');
++  field('mine').replaceChildren(...mine.map(r => {
++    const open = r.status === 'CONFIRMED' || r.status === 'PENDING';
++    return row(
++      roomNames.get(r.roomId), day(r.startsAt), `${time(r.startsAt)}–${time(r.endsAt)}`, statusLabel(r.status),
++      open ? button('Cancel', () => attempt(async () => {
++        await api(`/api/reservations/${r.id}/cancel`, { method: 'POST' });
++        return 'Reservation cancelled.';
++      })) : '');
++  }));
++  field('none').hidden = mine.length > 0;
++}
++
++// Runs an action, shows its result and refreshes the lists either way.
++async function attempt(action) {
++  try {
++    showMessage(await action(), true);
++  } catch (error) {
++    showMessage(error.message, false);
++  }
++  await Promise.all([loadAvailability(), loadMine()]);
++}
++
++field('booking').addEventListener('submit', event => {
++  event.preventDefault();
++  attempt(async () => {
++    const date = field('date').value;
++    const saved = await api('/api/reservations', {
++      method: 'POST',
++      body: {
++        roomId: Number(field('room').value),
++        startsAt: `${date}T${field('from').value}`,
++        endsAt: `${date}T${field('to').value}`
++      }
++    });
++    return saved.status === 'PENDING'
++      ? 'Request sent. An administrator has to approve it.'
++      : 'Reservation confirmed.';
++  });
++});
++field('room').addEventListener('change', loadAvailability);
++field('date').addEventListener('change', loadAvailability);
++field('sign-out').addEventListener('click', signOut);
++
++async function start() {
++  const me = await api('/api/me');
++  field('user').textContent = me.displayName;
++  field('admin-link').hidden = me.role !== 'ADMIN';
++  field('date').value = new Date().toLocaleDateString('sv'); // sv gives yyyy-mm-dd
++  await loadRooms();
++  await Promise.all([loadAvailability(), loadMine()]);
++}
++start().catch(error => showMessage(error.message, false));
+diff --git a/src/test/java/edu/campus/rooms/reservation/StudentPageTest.java b/src/test/java/edu/campus/rooms/reservation/StudentPageTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..b85c036f8e8e897efcefcf2c30d462a0ba005fb9
+--- /dev/null
++++ b/src/test/java/edu/campus/rooms/reservation/StudentPageTest.java
+@@ -0,0 +1,39 @@
++package edu.campus.rooms.reservation;
++
++import static org.hamcrest.Matchers.containsString;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
++import org.springframework.http.MediaType;
++import org.springframework.test.web.servlet.MockMvc;
++
++@SpringBootTest
++@AutoConfigureMockMvc
++class StudentPageTest {
++
++    @Autowired
++    MockMvc mvc;
++
++    @Test
++    void visitorsAreSentToTheSignInPage() throws Exception {
++        mvc.perform(get("/index.html").accept(MediaType.TEXT_HTML))
++                .andExpect(status().is3xxRedirection())
++                .andExpect(redirectedUrl("/login"));
++    }
++
++    @Test
++    void theBookingPageAndItsScriptsAreServed() throws Exception {
++        mvc.perform(get("/index.html").with(user("student1")))
++                .andExpect(status().isOk())
++                .andExpect(content().string(containsString("id=\"booking\"")));
++        mvc.perform(get("/student.js").with(user("student1"))).andExpect(status().isOk());
++        mvc.perform(get("/api.js").with(user("student1"))).andExpect(status().isOk());
++    }
++}
