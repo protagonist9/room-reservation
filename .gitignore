@@ -14,3 +14,5 @@ target/
 
 # Never commit accounts or tokens
 accounts.txt
+
+switch-to*.bat
