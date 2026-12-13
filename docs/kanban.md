@@ -9,10 +9,13 @@ A work item is one GitHub issue that leads to one pull request. Work begins when
 | Column | Limit | An item may enter when | It leaves when |
 |---|---|---|---|
 | Backlog | – | The issue exists with acceptance criteria | Its dependencies are merged |
-| Ready | 5 | All dependencies are merged and it has an owner | The owner starts |
+| Todo | 5 | All dependencies are merged and it has an owner | The owner starts |
 | In Progress | 3 | The owner has no other item here | The pull request is open and CI is green |
-| Review | 3 | The pull request is complete and a reviewer is named | The reviewer approved and it is merged |
+| Review | 3 | The pull request is complete and a reviewer is named | The reviewer approved |
+| Testing | 2 | The pull request is approved and CI is green | Every acceptance criterion was checked and it is merged |
 | Done | – | The Definition of Done is met | – |
+
+**What Testing means.** The reviewer starts the app from the branch and goes through the acceptance criteria in the issue, ticking each one. If one fails, the item goes back to In Progress with a comment. Automated tests are not written here. They are written in In Progress, test first.
 
 ## Policies
 
@@ -38,9 +41,9 @@ Five people with a limit of three means two people review or pair at any time. T
 
 **Cycle time** runs from entering In Progress to the merge, in days. **Age** is the time since entering In Progress for unfinished items. **Throughput** is merged items per week. The board shows when an item moved, so copy the dates from there.
 
-| Item | In Progress | Review | Merged | Cycle time |
-|---|---|---|---|---|
-| | | | | |
+| Item | In Progress | Review | Testing | Merged | Cycle time |
+|---|---|---|---|---|---|
+| | | | | | |
 
 | Week | Throughput | Average cycle time | Highest number in progress | Oldest item |
 |---|---|---|---|---|

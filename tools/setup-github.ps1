@@ -104,14 +104,20 @@ $status = Get-StatusField
 if (-not ($status.options | Where-Object { $_.name -eq 'Backlog' })) {
     $options = @(
         @{ name = 'Backlog'; color = 'GRAY'; description = 'Has acceptance criteria' }
-        @{ name = 'Ready'; color = 'BLUE'; description = 'Limit 5. Dependencies are merged' }
-        @{ name = 'In Progress'; color = 'YELLOW'; description = 'Limit 3. One per person' }
-        @{ name = 'Review'; color = 'ORANGE'; description = 'Limit 3. Answer within a day' }
-        @{ name = 'Done'; color = 'GREEN'; description = 'Meets the Definition of Done' }
+        @{ name = 'Todo'; color = 'BLUE'; description = 'Limit 5. Can be started now' }
+        @{ name = 'In Progress'; color = 'YELLOW'; description = 'Limit 3. One per person, tests are written here' }
+        @{ name = 'Review'; color = 'ORANGE'; description = 'Limit 3. Another member reads the pull request' }
+        @{ name = 'Testing'; color = 'PURPLE'; description = 'Limit 2. Acceptance criteria are checked by hand' }
+        @{ name = 'Done'; color = 'GREEN'; description = 'Merged and meets the Definition of Done' }
     )
     $query = 'mutation($field: ID!, $options: [ProjectV2SingleSelectFieldOptionInput!]) { updateProjectV2Field(input: {fieldId: $field, singleSelectOptions: $options}) { clientMutationId } }'
     Send-Json POST graphql @{ query = $query; variables = @{ field = $status.id; options = $options } } | Out-Null
     $status = Get-StatusField
+    # Show the first view as a board instead of a table.
+    $query = 'query($id: ID!) { node(id: $id) { ... on ProjectV2 { views(first: 1) { nodes { id } } } } }'
+    $view = (Send-Json POST graphql @{ query = $query; variables = @{ id = $project.id } } | ConvertFrom-Json).data.node.views.nodes[0].id
+    $query = 'mutation($id: ID!) { updateProjectV2View(input: {viewId: $id, name: "Kanban", layout: BOARD_LAYOUT}) { clientMutationId } }'
+    Send-Json POST graphql @{ query = $query; variables = @{ id = $view } } | Out-Null
 }
 
 Write-Host '6/7 Issues on the board'
@@ -119,7 +125,7 @@ $placed = @((Invoke-Gh project item-list $project.number --owner '@me' --limit 2
 foreach ($item in $items) {
     if ($placed -contains $item.number) { continue }
     $card = Invoke-Gh project item-add $project.number --owner '@me' --url "https://github.com/$repo/issues/$($item.number)" --format json | ConvertFrom-Json
-    $column = if ($item.week -eq 1) { 'Ready' } else { 'Backlog' }
+    $column = if ($item.week -eq 1) { 'Todo' } else { 'Backlog' }
     $option = $status.options | Where-Object { $_.name -eq $column }
     Invoke-Gh project item-edit --id $card.id --project-id $project.id --field-id $status.id --single-select-option-id $option.id | Out-Null
 }
@@ -151,7 +157,6 @@ Write-Host ''
 Write-Host "Repository: https://github.com/$repo"
 Write-Host "Board:      $($project.url)"
 Write-Host 'By hand, because GitHub has no API for it:'
-Write-Host '  1. Open the board, choose New view > Board.'
-Write-Host '  2. In each column menu choose Set limit: Ready 5, In Progress 3, Review 3.'
-Write-Host '  3. In the project settings under Manage access, invite the team and the instructor.'
+Write-Host '  1. In each column menu choose Set limit: Todo 5, In Progress 3, Review 3, Testing 2.'
+Write-Host '  2. In the project settings under Manage access, invite the team and the instructor.'
 Write-Host 'When everyone accepted the invitation, run this script again with -AssignOnly.'

@@ -49,7 +49,8 @@ gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, request a review from **Ahmet** and move the issue to **Review**.
-Merge with **Create a merge commit** after the review and when CI is green.
+After the approval, move the issue to **Testing**. Ahmet starts the app from your branch and ticks the acceptance criteria in the issue.
+Then merge with **Create a merge commit** and move the issue to **Done**.
 
 ### Review this week: SRL-03 by Mert
 
@@ -59,6 +60,8 @@ Get it with `git fetch` and `git switch feature/SRL-03-opening-hours`. Run `.\mv
 - Which test covers a booking that runs past midnight?
 
 Ask for a change if something is wrong or unclear. Approve when your questions are answered. An approval without a comment is weak evidence under the course rules.
+
+After approving, test it: start the app with `.\mvnw.cmd spring-boot:run`, check each acceptance criterion in issue #3 and tick it. If one fails, move the issue back to **In Progress** and say why. Where a criterion cannot be tried by hand, name the automated test that covers it.
 
 ## Week 2: SRL-09 Administrator view
 
@@ -103,7 +106,8 @@ gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, request a review from **Rafet** and move the issue to **Review**.
-Merge with **Create a merge commit** after the review and when CI is green.
+After the approval, move the issue to **Testing**. Rafet starts the app from your branch and ticks the acceptance criteria in the issue.
+Then merge with **Create a merge commit** and move the issue to **Done**.
 
 ### Review this week: SRL-07 by Tarık
 
@@ -113,6 +117,8 @@ Get it with `git fetch` and `git switch feature/SRL-07-cancellation`. Run `.\mvn
 - Is authority checked before the status changes?
 
 Ask for a change if something is wrong or unclear. Approve when your questions are answered. An approval without a comment is weak evidence under the course rules.
+
+After approving, test it: start the app with `.\mvnw.cmd spring-boot:run`, check each acceptance criterion in issue #7 and tick it. If one fails, move the issue back to **In Progress** and say why. Where a criterion cannot be tried by hand, name the automated test that covers it.
 
 ## Week 3: SRL-14 Administrator web page
 
@@ -187,7 +193,8 @@ gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, request a review from **Tarık** and move the issue to **Review**.
-Merge with **Create a merge commit** after the review and when CI is green.
+After the approval, move the issue to **Testing**. Tarık starts the app from your branch and ticks the acceptance criteria in the issue.
+Then merge with **Create a merge commit** and move the issue to **Done**.
 
 ### Review this week: SRL-11 by Rafet
 
@@ -197,3 +204,5 @@ Get it with `git fetch` and `git switch feature/SRL-11-quota`. Run `.\mvnw.cmd v
 - Do finished reservations count? Where is that decided?
 
 Ask for a change if something is wrong or unclear. Approve when your questions are answered. An approval without a comment is weak evidence under the course rules.
+
+After approving, test it: start the app with `.\mvnw.cmd spring-boot:run`, check each acceptance criterion in issue #11 and tick it. If one fails, move the issue back to **In Progress** and say why. Where a criterion cannot be tried by hand, name the automated test that covers it.

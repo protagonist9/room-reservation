@@ -49,7 +49,8 @@ gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, request a review from **Sencer** and move the issue to **Review**.
-Merge with **Create a merge commit** after the review and when CI is green.
+After the approval, move the issue to **Testing**. Sencer starts the app from your branch and ticks the acceptance criteria in the issue.
+Then merge with **Create a merge commit** and move the issue to **Done**.
 
 ### Review this week: SRL-02 by Tarık
 
@@ -59,6 +60,8 @@ Get it with `git fetch` and `git switch feature/SRL-02-room-catalogue`. Run `.\m
 - Why does the API return `RoomView` and not `Room`?
 
 Ask for a change if something is wrong or unclear. Approve when your questions are answered. An approval without a comment is weak evidence under the course rules.
+
+After approving, test it: start the app with `.\mvnw.cmd spring-boot:run`, check each acceptance criterion in issue #2 and tick it. If one fails, move the issue back to **In Progress** and say why. Where a criterion cannot be tried by hand, name the automated test that covers it.
 
 ## Week 2: SRL-08 Availability
 
@@ -103,7 +106,8 @@ gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, request a review from **Ahmet** and move the issue to **Review**.
-Merge with **Create a merge commit** after the review and when CI is green.
+After the approval, move the issue to **Testing**. Ahmet starts the app from your branch and ticks the acceptance criteria in the issue.
+Then merge with **Create a merge commit** and move the issue to **Done**.
 
 ### Review this week: SRL-06 by Rafet
 
@@ -113,6 +117,8 @@ Get it with `git fetch` and `git switch feature/SRL-06-booking`. Run `.\mvnw.cmd
 - Can a user book in someone else's name by adding `username` to the request?
 
 Ask for a change if something is wrong or unclear. Approve when your questions are answered. An approval without a comment is weak evidence under the course rules.
+
+After approving, test it: start the app with `.\mvnw.cmd spring-boot:run`, check each acceptance criterion in issue #6 and tick it. If one fails, move the issue back to **In Progress** and say why. Where a criterion cannot be tried by hand, name the automated test that covers it.
 
 ## Week 3: SRL-13 Laboratory approval (CR-002)
 
@@ -185,7 +191,8 @@ gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, request a review from **Rafet** and move the issue to **Review**.
-Merge with **Create a merge commit** after the review and when CI is green.
+After the approval, move the issue to **Testing**. Rafet starts the app from your branch and ticks the acceptance criteria in the issue.
+Then merge with **Create a merge commit** and move the issue to **Done**.
 
 ### Review this week: SRL-15 by Ahmet
 
@@ -195,3 +202,5 @@ Get it with `git fetch` and `git switch feature/SRL-15-acceptance`. Run `.\mvnw.
 - Read the known limit in the rollback guide. When would a rollback fail?
 
 Ask for a change if something is wrong or unclear. Approve when your questions are answered. An approval without a comment is weak evidence under the course rules.
+
+After approving, test it: start the app with `.\mvnw.cmd spring-boot:run`, check each acceptance criterion in issue #15 and tick it. If one fails, move the issue back to **In Progress** and say why. Where a criterion cannot be tried by hand, name the automated test that covers it.
