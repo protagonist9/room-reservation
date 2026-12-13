@@ -44,11 +44,11 @@ git push -u origin feature/SRL-05-lifecycle
 ### 4. Open the pull request
 
 ```powershell
-gh pr create --title "SRL-05 Reservation lifecycle" --body-file team/pr/SRL-05.md
+gh pr create --title "SRL-05 Reservation lifecycle" --body-file team/pr/SRL-05.md --assignee "@me" --reviewer rft0
 gh pr edit --add-label ai-assisted
 ```
 
-On GitHub, fill in **What I checked myself**, request a review from **Rafet** and move the issue to **Review**.
+On GitHub, fill in **What I checked myself**, check that **Rafet** (`rft0`) is the requested reviewer, and move the issue to **Review**.
 After the approval, move the issue to **Testing**. Rafet starts the app from your branch and ticks the acceptance criteria in the issue.
 Then merge with **Create a merge commit** and move the issue to **Done**.
 
@@ -101,11 +101,11 @@ git push -u origin feature/SRL-10-delivery
 ### 4. Open the pull request
 
 ```powershell
-gh pr create --title "SRL-10 Container, test deployment and release pipeline" --body-file team/pr/SRL-10.md
+gh pr create --title "SRL-10 Container, test deployment and release pipeline" --body-file team/pr/SRL-10.md --assignee "@me" --reviewer protagonist9
 gh pr edit --add-label ai-assisted
 ```
 
-On GitHub, fill in **What I checked myself**, request a review from **Tarık** and move the issue to **Review**.
+On GitHub, fill in **What I checked myself**, check that **Tarık** (`protagonist9`) is the requested reviewer, and move the issue to **Review**.
 After the approval, move the issue to **Testing**. Tarık starts the app from your branch and ticks the acceptance criteria in the issue.
 Then merge with **Create a merge commit** and move the issue to **Done**.
 
@@ -186,11 +186,11 @@ git push
 ### 5. Open the pull request
 
 ```powershell
-gh pr create --title "SRL-15 Acceptance tests, performance check and rollback guide" --body-file team/pr/SRL-15.md
+gh pr create --title "SRL-15 Acceptance tests, performance check and rollback guide" --body-file team/pr/SRL-15.md --assignee "@me" --reviewer mertyuks3l
 gh pr edit --add-label ai-assisted
 ```
 
-On GitHub, fill in **What I checked myself**, request a review from **Mert** and move the issue to **Review**.
+On GitHub, fill in **What I checked myself**, check that **Mert** (`mertyuks3l`) is the requested reviewer, and move the issue to **Review**.
 After the approval, move the issue to **Testing**. Mert starts the app from your branch and ticks the acceptance criteria in the issue.
 Then merge with **Create a merge commit** and move the issue to **Done**.
 

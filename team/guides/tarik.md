@@ -44,11 +44,11 @@ git push -u origin feature/SRL-02-room-catalogue
 ### 4. Open the pull request
 
 ```powershell
-gh pr create --title "SRL-02 Room catalogue" --body-file team/pr/SRL-02.md
+gh pr create --title "SRL-02 Room catalogue" --body-file team/pr/SRL-02.md --assignee "@me" --reviewer mertyuks3l
 gh pr edit --add-label ai-assisted
 ```
 
-On GitHub, fill in **What I checked myself**, request a review from **Mert** and move the issue to **Review**.
+On GitHub, fill in **What I checked myself**, check that **Mert** (`mertyuks3l`) is the requested reviewer, and move the issue to **Review**.
 After the approval, move the issue to **Testing**. Mert starts the app from your branch and ticks the acceptance criteria in the issue.
 Then merge with **Create a merge commit** and move the issue to **Done**.
 
@@ -101,11 +101,11 @@ git push -u origin feature/SRL-07-cancellation
 ### 4. Open the pull request
 
 ```powershell
-gh pr create --title "SRL-07 My reservations and cancellation" --body-file team/pr/SRL-07.md
+gh pr create --title "SRL-07 My reservations and cancellation" --body-file team/pr/SRL-07.md --assignee "@me" --reviewer sencer-dede
 gh pr edit --add-label ai-assisted
 ```
 
-On GitHub, fill in **What I checked myself**, request a review from **Sencer** and move the issue to **Review**.
+On GitHub, fill in **What I checked myself**, check that **Sencer** (`sencer-dede`) is the requested reviewer, and move the issue to **Review**.
 After the approval, move the issue to **Testing**. Sencer starts the app from your branch and ticks the acceptance criteria in the issue.
 Then merge with **Create a merge commit** and move the issue to **Done**.
 
@@ -186,11 +186,11 @@ git push
 ### 5. Open the pull request
 
 ```powershell
-gh pr create --title "SRL-12 Student web page" --body-file team/pr/SRL-12.md
+gh pr create --title "SRL-12 Student web page" --body-file team/pr/SRL-12.md --assignee "@me" --reviewer akoalp
 gh pr edit --add-label ai-assisted
 ```
 
-On GitHub, fill in **What I checked myself**, request a review from **Ahmet** and move the issue to **Review**.
+On GitHub, fill in **What I checked myself**, check that **Ahmet** (`akoalp`) is the requested reviewer, and move the issue to **Review**.
 After the approval, move the issue to **Testing**. Ahmet starts the app from your branch and ticks the acceptance criteria in the issue.
 Then merge with **Create a merge commit** and move the issue to **Done**.
 

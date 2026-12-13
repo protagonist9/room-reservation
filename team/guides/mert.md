@@ -44,11 +44,11 @@ git push -u origin feature/SRL-03-opening-hours
 ### 4. Open the pull request
 
 ```powershell
-gh pr create --title "SRL-03 Opening hours and maximum duration" --body-file team/pr/SRL-03.md
+gh pr create --title "SRL-03 Opening hours and maximum duration" --body-file team/pr/SRL-03.md --assignee "@me" --reviewer sencer-dede
 gh pr edit --add-label ai-assisted
 ```
 
-On GitHub, fill in **What I checked myself**, request a review from **Sencer** and move the issue to **Review**.
+On GitHub, fill in **What I checked myself**, check that **Sencer** (`sencer-dede`) is the requested reviewer, and move the issue to **Review**.
 After the approval, move the issue to **Testing**. Sencer starts the app from your branch and ticks the acceptance criteria in the issue.
 Then merge with **Create a merge commit** and move the issue to **Done**.
 
@@ -101,11 +101,11 @@ git push -u origin feature/SRL-08-availability
 ### 4. Open the pull request
 
 ```powershell
-gh pr create --title "SRL-08 Availability" --body-file team/pr/SRL-08.md
+gh pr create --title "SRL-08 Availability" --body-file team/pr/SRL-08.md --assignee "@me" --reviewer akoalp
 gh pr edit --add-label ai-assisted
 ```
 
-On GitHub, fill in **What I checked myself**, request a review from **Ahmet** and move the issue to **Review**.
+On GitHub, fill in **What I checked myself**, check that **Ahmet** (`akoalp`) is the requested reviewer, and move the issue to **Review**.
 After the approval, move the issue to **Testing**. Ahmet starts the app from your branch and ticks the acceptance criteria in the issue.
 Then merge with **Create a merge commit** and move the issue to **Done**.
 
@@ -186,11 +186,11 @@ git push
 ### 5. Open the pull request
 
 ```powershell
-gh pr create --title "SRL-13 Laboratory approval (CR-002)" --body-file team/pr/SRL-13.md
+gh pr create --title "SRL-13 Laboratory approval (CR-002)" --body-file team/pr/SRL-13.md --assignee "@me" --reviewer rft0
 gh pr edit --add-label ai-assisted
 ```
 
-On GitHub, fill in **What I checked myself**, request a review from **Rafet** and move the issue to **Review**.
+On GitHub, fill in **What I checked myself**, check that **Rafet** (`rft0`) is the requested reviewer, and move the issue to **Review**.
 After the approval, move the issue to **Testing**. Rafet starts the app from your branch and ticks the acceptance criteria in the issue.
 Then merge with **Create a merge commit** and move the issue to **Done**.
 
