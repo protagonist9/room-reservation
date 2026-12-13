@@ -93,8 +93,9 @@ $projects = (Invoke-Gh project list --owner '@me' --limit 100 --format json | Co
 $project = $projects | Where-Object { $_.title -eq $title } | Select-Object -First 1
 if (-not $project) {
     $project = Invoke-Gh project create --owner '@me' --title $title --format json | ConvertFrom-Json
-    Invoke-Gh project link $project.number --owner '@me' --repo $repo | Out-Null
 }
+# Outside the if, so a second run repairs a missing link. Here gh needs the real name, not @me.
+Invoke-Gh project link $project.number --owner $owner --repo $repo | Out-Null
 function Get-StatusField {
     $fields = (Invoke-Gh project field-list $project.number --owner '@me' --format json | ConvertFrom-Json).fields
     return $fields | Where-Object { $_.name -eq 'Status' }
