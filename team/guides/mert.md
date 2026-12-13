@@ -37,19 +37,19 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Why does the policy take a 
 
 ```powershell
 git add -A
-git commit -m "SRL-03 Opening hours and maximum duration" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-03 Opening hours and maximum duration"
 git push -u origin feature/SRL-03-opening-hours
 ```
 
 ### 4. Open the pull request
 
 ```powershell
-gh pr create --title "SRL-03 Opening hours and maximum duration" --body-file team/pr/SRL-03.md
-gh pr edit --add-label ai-assisted
+gh pr create --title "SRL-03 Opening hours and maximum duration" --body-file team/pr/SRL-03.md --assignee "@me" --reviewer sencer-dede
 ```
 
-On GitHub, fill in **What I checked myself**, request a review from **Sencer** and move the issue to **Review**.
-Merge with **Create a merge commit** after the review and when CI is green.
+On GitHub, fill in **What I checked myself**, check that **Sencer** (`sencer-dede`) is the requested reviewer, and move the issue to **Review**.
+After the approval, move the issue to **Testing**. Sencer starts the app from your branch and ticks the acceptance criteria in the issue.
+Then merge with **Create a merge commit** and move the issue to **Done**.
 
 ### Review this week: SRL-02 by Tarık
 
@@ -59,6 +59,8 @@ Get it with `git fetch` and `git switch feature/SRL-02-room-catalogue`. Run `.\m
 - Why does the API return `RoomView` and not `Room`?
 
 Ask for a change if something is wrong or unclear. Approve when your questions are answered. An approval without a comment is weak evidence under the course rules.
+
+After approving, test it: start the app with `.\mvnw.cmd spring-boot:run`, check each acceptance criterion in issue #2 and tick it. If one fails, move the issue back to **In Progress** and say why. Where a criterion cannot be tried by hand, name the automated test that covers it.
 
 ## Week 2: SRL-08 Availability
 
@@ -91,19 +93,19 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Explain how the cursor move
 
 ```powershell
 git add -A
-git commit -m "SRL-08 Availability" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-08 Availability"
 git push -u origin feature/SRL-08-availability
 ```
 
 ### 4. Open the pull request
 
 ```powershell
-gh pr create --title "SRL-08 Availability" --body-file team/pr/SRL-08.md
-gh pr edit --add-label ai-assisted
+gh pr create --title "SRL-08 Availability" --body-file team/pr/SRL-08.md --assignee "@me" --reviewer akoalp
 ```
 
-On GitHub, fill in **What I checked myself**, request a review from **Ahmet** and move the issue to **Review**.
-Merge with **Create a merge commit** after the review and when CI is green.
+On GitHub, fill in **What I checked myself**, check that **Ahmet** (`akoalp`) is the requested reviewer, and move the issue to **Review**.
+After the approval, move the issue to **Testing**. Ahmet starts the app from your branch and ticks the acceptance criteria in the issue.
+Then merge with **Create a merge commit** and move the issue to **Done**.
 
 ### Review this week: SRL-06 by Rafet
 
@@ -113,6 +115,8 @@ Get it with `git fetch` and `git switch feature/SRL-06-booking`. Run `.\mvnw.cmd
 - Can a user book in someone else's name by adding `username` to the request?
 
 Ask for a change if something is wrong or unclear. Approve when your questions are answered. An approval without a comment is weak evidence under the course rules.
+
+After approving, test it: start the app with `.\mvnw.cmd spring-boot:run`, check each acceptance criterion in issue #6 and tick it. If one fails, move the issue back to **In Progress** and say why. Where a criterion cannot be tried by hand, name the automated test that covers it.
 
 ## Week 3: SRL-13 Laboratory approval (CR-002)
 
@@ -145,7 +149,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Show the old rule, the new 
 
 ```powershell
 git add -A
-git commit -m "SRL-13 Laboratory approval (CR-002)" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-13 Laboratory approval (CR-002)"
 git push -u origin feature/SRL-13-lab-approval
 ```
 
@@ -180,12 +184,12 @@ git push
 ### 5. Open the pull request
 
 ```powershell
-gh pr create --title "SRL-13 Laboratory approval (CR-002)" --body-file team/pr/SRL-13.md
-gh pr edit --add-label ai-assisted
+gh pr create --title "SRL-13 Laboratory approval (CR-002)" --body-file team/pr/SRL-13.md --assignee "@me" --reviewer rft0
 ```
 
-On GitHub, fill in **What I checked myself**, request a review from **Rafet** and move the issue to **Review**.
-Merge with **Create a merge commit** after the review and when CI is green.
+On GitHub, fill in **What I checked myself**, check that **Rafet** (`rft0`) is the requested reviewer, and move the issue to **Review**.
+After the approval, move the issue to **Testing**. Rafet starts the app from your branch and ticks the acceptance criteria in the issue.
+Then merge with **Create a merge commit** and move the issue to **Done**.
 
 ### Review this week: SRL-15 by Ahmet
 
@@ -195,3 +199,5 @@ Get it with `git fetch` and `git switch feature/SRL-15-acceptance`. Run `.\mvnw.
 - Read the known limit in the rollback guide. When would a rollback fail?
 
 Ask for a change if something is wrong or unclear. Approve when your questions are answered. An approval without a comment is weak evidence under the course rules.
+
+After approving, test it: start the app with `.\mvnw.cmd spring-boot:run`, check each acceptance criterion in issue #15 and tick it. If one fails, move the issue back to **In Progress** and say why. Where a criterion cannot be tried by hand, name the automated test that covers it.
