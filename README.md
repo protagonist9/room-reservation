@@ -27,7 +27,6 @@ On Windows use `.\mvnw.cmd`. Open http://localhost:8080. The web pages arrive in
 | [docs/kanban.md](docs/kanban.md) | Workflow, limits, policies, Definition of Done, flow measures |
 | [docs/change-log.md](docs/change-log.md) | Requirement changes |
 | [docs/testing.md](docs/testing.md) | Test strategy and TDD records |
-| [docs/ai-assistance.md](docs/ai-assistance.md) | What AI was used for |
 | [docs/evidence-index.md](docs/evidence-index.md) | Evidence, defects, contributions |
 
 Java 21, Spring Boot, Flyway, H2 for development and tests, PostgreSQL in containers, GitHub Actions.

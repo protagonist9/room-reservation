@@ -68,7 +68,7 @@ foreach ($login in $logins.Values) {
 
 Write-Host '3/7 Labels and milestones'
 Invoke-Gh label create blocked --repo $repo --color B60205 --description 'Waiting for something, see the comment' --force | Out-Null
-Invoke-Gh label create ai-assisted --repo $repo --color 5319E7 --description 'See docs/ai-assistance.md' --force | Out-Null
+Invoke-Gh label create ai-assisted --repo $repo --color 5319E7 --description 'See docs/testing.md' --force | Out-Null
 $milestones = @((Invoke-Gh api "repos/$repo/milestones?state=all" --jq '.[].title') -split "`n")
 foreach ($week in 1..3) {
     if ($milestones -notcontains "Week $week") {
