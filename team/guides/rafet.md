@@ -37,7 +37,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Why is the interval half-op
 
 ```powershell
 git add -A
-git commit -m "SRL-01 Time slots and overlap rule" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-01 Time slots and overlap rule"
 git push -u origin feature/SRL-01-time-slots
 ```
 
@@ -45,7 +45,6 @@ git push -u origin feature/SRL-01-time-slots
 
 ```powershell
 gh pr create --title "SRL-01 Time slots and overlap rule" --body-file team/pr/SRL-01.md --assignee "@me" --reviewer protagonist9
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Tarık** (`protagonist9`) is the requested reviewer, and move the issue to **Review**.
@@ -94,7 +93,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Draw the two-student scenar
 
 ```powershell
 git add -A
-git commit -m "SRL-06 Reserve a room, safe under simultaneous requests" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-06 Reserve a room, safe under simultaneous requests"
 git push -u origin feature/SRL-06-booking
 ```
 
@@ -102,7 +101,6 @@ git push -u origin feature/SRL-06-booking
 
 ```powershell
 gh pr create --title "SRL-06 Reserve a room, safe under simultaneous requests" --body-file team/pr/SRL-06.md --assignee "@me" --reviewer mertyuks3l
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Mert** (`mertyuks3l`) is the requested reviewer, and move the issue to **Review**.
@@ -151,7 +149,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Show the path from CR-001 t
 
 ```powershell
 git add -A
-git commit -m "SRL-11 Student booking quota (CR-001)" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-11 Student booking quota (CR-001)"
 git push -u origin feature/SRL-11-quota
 ```
 
@@ -187,7 +185,6 @@ git push
 
 ```powershell
 gh pr create --title "SRL-11 Student booking quota (CR-001)" --body-file team/pr/SRL-11.md --assignee "@me" --reviewer sencer-dede
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Sencer** (`sencer-dede`) is the requested reviewer, and move the issue to **Review**.

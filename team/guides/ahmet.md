@@ -37,7 +37,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Why are cancelled reservati
 
 ```powershell
 git add -A
-git commit -m "SRL-05 Reservation lifecycle" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-05 Reservation lifecycle"
 git push -u origin feature/SRL-05-lifecycle
 ```
 
@@ -45,7 +45,6 @@ git push -u origin feature/SRL-05-lifecycle
 
 ```powershell
 gh pr create --title "SRL-05 Reservation lifecycle" --body-file team/pr/SRL-05.md --assignee "@me" --reviewer rft0
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Rafet** (`rft0`) is the requested reviewer, and move the issue to **Review**.
@@ -94,7 +93,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *How do you find the exact c
 
 ```powershell
 git add -A
-git commit -m "SRL-10 Container, test deployment and release pipeline" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-10 Container, test deployment and release pipeline"
 git push -u origin feature/SRL-10-delivery
 ```
 
@@ -102,7 +101,6 @@ git push -u origin feature/SRL-10-delivery
 
 ```powershell
 gh pr create --title "SRL-10 Container, test deployment and release pipeline" --body-file team/pr/SRL-10.md --assignee "@me" --reviewer protagonist9
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Tarık** (`protagonist9`) is the requested reviewer, and move the issue to **Review**.
@@ -151,7 +149,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *What do the acceptance test
 
 ```powershell
 git add -A
-git commit -m "SRL-15 Acceptance tests, performance check and rollback guide" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-15 Acceptance tests, performance check and rollback guide"
 git push -u origin feature/SRL-15-acceptance
 ```
 
@@ -187,7 +185,6 @@ git push
 
 ```powershell
 gh pr create --title "SRL-15 Acceptance tests, performance check and rollback guide" --body-file team/pr/SRL-15.md --assignee "@me" --reviewer mertyuks3l
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Mert** (`mertyuks3l`) is the requested reviewer, and move the issue to **Review**.

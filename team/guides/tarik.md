@@ -37,7 +37,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *What does Flyway do at star
 
 ```powershell
 git add -A
-git commit -m "SRL-02 Room catalogue" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-02 Room catalogue"
 git push -u origin feature/SRL-02-room-catalogue
 ```
 
@@ -45,7 +45,6 @@ git push -u origin feature/SRL-02-room-catalogue
 
 ```powershell
 gh pr create --title "SRL-02 Room catalogue" --body-file team/pr/SRL-02.md --assignee "@me" --reviewer mertyuks3l
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Mert** (`mertyuks3l`) is the requested reviewer, and move the issue to **Review**.
@@ -94,7 +93,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Which part of the rule is i
 
 ```powershell
 git add -A
-git commit -m "SRL-07 My reservations and cancellation" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-07 My reservations and cancellation"
 git push -u origin feature/SRL-07-cancellation
 ```
 
@@ -102,7 +101,6 @@ git push -u origin feature/SRL-07-cancellation
 
 ```powershell
 gh pr create --title "SRL-07 My reservations and cancellation" --body-file team/pr/SRL-07.md --assignee "@me" --reviewer sencer-dede
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Sencer** (`sencer-dede`) is the requested reviewer, and move the issue to **Review**.
@@ -151,7 +149,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Which rules does the page e
 
 ```powershell
 git add -A
-git commit -m "SRL-12 Student web page" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-12 Student web page"
 git push -u origin feature/SRL-12-student-page
 ```
 
@@ -187,7 +185,6 @@ git push
 
 ```powershell
 gh pr create --title "SRL-12 Student web page" --body-file team/pr/SRL-12.md --assignee "@me" --reviewer akoalp
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Ahmet** (`akoalp`) is the requested reviewer, and move the issue to **Review**.

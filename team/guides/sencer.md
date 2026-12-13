@@ -37,7 +37,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *What is the difference betw
 
 ```powershell
 git add -A
-git commit -m "SRL-04 Accounts and roles" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-04 Accounts and roles"
 git push -u origin feature/SRL-04-accounts
 ```
 
@@ -45,7 +45,6 @@ git push -u origin feature/SRL-04-accounts
 
 ```powershell
 gh pr create --title "SRL-04 Accounts and roles" --body-file team/pr/SRL-04.md --assignee "@me" --reviewer akoalp
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Ahmet** (`akoalp`) is the requested reviewer, and move the issue to **Review**.
@@ -94,7 +93,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Which stakeholder conflict 
 
 ```powershell
 git add -A
-git commit -m "SRL-09 Administrator view" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-09 Administrator view"
 git push -u origin feature/SRL-09-admin-api
 ```
 
@@ -102,7 +101,6 @@ git push -u origin feature/SRL-09-admin-api
 
 ```powershell
 gh pr create --title "SRL-09 Administrator view" --body-file team/pr/SRL-09.md --assignee "@me" --reviewer rft0
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Rafet** (`rft0`) is the requested reviewer, and move the issue to **Review**.
@@ -153,7 +151,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *What happens if a booking a
 
 ```powershell
 git add -A
-git commit -m "SRL-14 Administrator web page" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-14 Administrator web page"
 git push -u origin feature/SRL-14-admin-page
 ```
 
@@ -189,7 +187,6 @@ git push
 
 ```powershell
 gh pr create --title "SRL-14 Administrator web page" --body-file team/pr/SRL-14.md --assignee "@me" --reviewer protagonist9
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Tarık** (`protagonist9`) is the requested reviewer, and move the issue to **Review**.

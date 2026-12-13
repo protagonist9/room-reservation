@@ -37,7 +37,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Why does the policy take a 
 
 ```powershell
 git add -A
-git commit -m "SRL-03 Opening hours and maximum duration" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-03 Opening hours and maximum duration"
 git push -u origin feature/SRL-03-opening-hours
 ```
 
@@ -45,7 +45,6 @@ git push -u origin feature/SRL-03-opening-hours
 
 ```powershell
 gh pr create --title "SRL-03 Opening hours and maximum duration" --body-file team/pr/SRL-03.md --assignee "@me" --reviewer sencer-dede
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Sencer** (`sencer-dede`) is the requested reviewer, and move the issue to **Review**.
@@ -94,7 +93,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Explain how the cursor move
 
 ```powershell
 git add -A
-git commit -m "SRL-08 Availability" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-08 Availability"
 git push -u origin feature/SRL-08-availability
 ```
 
@@ -102,7 +101,6 @@ git push -u origin feature/SRL-08-availability
 
 ```powershell
 gh pr create --title "SRL-08 Availability" --body-file team/pr/SRL-08.md --assignee "@me" --reviewer akoalp
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Ahmet** (`akoalp`) is the requested reviewer, and move the issue to **Review**.
@@ -151,7 +149,7 @@ You should see `BUILD SUCCESS`. Be ready to answer: *Show the old rule, the new 
 
 ```powershell
 git add -A
-git commit -m "SRL-13 Laboratory approval (CR-002)" -m "Assisted-by: Claude (see docs/ai-assistance.md)"
+git commit -m "SRL-13 Laboratory approval (CR-002)"
 git push -u origin feature/SRL-13-lab-approval
 ```
 
@@ -187,7 +185,6 @@ git push
 
 ```powershell
 gh pr create --title "SRL-13 Laboratory approval (CR-002)" --body-file team/pr/SRL-13.md --assignee "@me" --reviewer rft0
-gh pr edit --add-label ai-assisted
 ```
 
 On GitHub, fill in **What I checked myself**, check that **Rafet** (`rft0`) is the requested reviewer, and move the issue to **Review**.
