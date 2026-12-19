@@ -1,0 +1,15 @@
+# SRL-09 Administrator view
+
+| ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
+|---|---|---|---|---|---|---|
+| UR-04 | An administrator shall be able to see all reservations of a day and take a room out of use. | User / functional | Course brief, Topic 1 (administrator view) | Must | UR-05 | `AdminControllerTest` |
+| SR-12 | The system shall list the reservations that start on a given day, filtered by room and status if requested, and shall refuse new reservations for a closed room. | System / functional | Derived from UR-04 | Must | SR-03, SR-07 | `AdminControllerTest`; refusal in `BookingService` (`ROOM_CLOSED`) |
+
+**Conflict to settle with the client.** Closing a room could cancel its reservations automatically, or keep them so staff can contact people first. The baseline keeps them, because cancelling affects students who were not asked.
+
+## Acceptance criteria
+
+1. The list contains the reservations that start on the chosen day, in time order, including cancelled ones.
+2. Room and status filters can be combined.
+3. A student gets HTTP 403 and nothing changes.
+4. Closing an unknown room gives HTTP 404.
