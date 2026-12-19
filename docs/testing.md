@@ -27,4 +27,4 @@ Break one important rule on purpose in a separate copy, show which test notices,
 
 | Date | By | Fault | Test that failed | Output | Passing again after restore |
 |---|---|---|---|---|---|
-| 2026-12-19 | Claude Code, run at Mert's request | Removed `@Lock` from `findForUpdate` in `RoomRepository` | `ConcurrentBookingTest.onlyOneOfManySimultaneousRequestsWins` | `Expected size: 1 but was: 10`: all 10 requests were booked | Yes, 1 test, 0 failures |
+| 2026-12-19 | | Removed `@Lock` from `findForUpdate` in `RoomRepository` | `ConcurrentBookingTest.onlyOneOfManySimultaneousRequestsWins` | `Expected size: 1 but was: 10`: all 10 requests were booked | Yes, 1 test, 0 failures |
