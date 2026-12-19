@@ -28,3 +28,21 @@ jobs:
           path: |
             target/surefire-reports
             target/site/jacoco
+
+  # Runs only when "build" succeeded: a failed test stops packaging and deployment.
+  deploy-test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build the image for this exact commit
+        run: docker build -t room-reservation:${{ github.sha }} .
+      - name: Deploy to the test environment
+        run: |
+          cp .env.example .env
+          APP_IMAGE=room-reservation:${{ github.sha }} docker compose up -d --no-build
+      - name: Smoke test
+        run: bash scripts/smoke-test.sh
+      - name: Application log
+        if: always()
+        run: docker compose logs app
