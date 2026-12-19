@@ -58,4 +58,12 @@ public class Room {
     public boolean isActive() {
         return active;
     }
+
+    public void close() {
+        active = false;
+    }
+
+    public void reopen() {
+        active = true;
+    }
 }
