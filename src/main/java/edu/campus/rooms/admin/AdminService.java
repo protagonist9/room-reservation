@@ -1,6 +1,9 @@
 package edu.campus.rooms.admin;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -18,10 +21,12 @@ public class AdminService {
 
     private final ReservationRepository reservations;
     private final RoomRepository rooms;
+    private final Clock clock;
 
-    public AdminService(ReservationRepository reservations, RoomRepository rooms) {
+    public AdminService(ReservationRepository reservations, RoomRepository rooms, Clock clock) {
         this.reservations = reservations;
         this.rooms = rooms;
+        this.clock = clock;
     }
 
     /** Room and status are optional filters; null means "all". */
@@ -37,6 +42,12 @@ public class AdminService {
     @Transactional
     public Room closeRoom(Long id) {
         Room room = room(id);
+        // Reservations start and end on whole minutes, so the current minute stands for "now".
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES);
+        if (!reservations.findOverlapping(id, now, now.plusMinutes(1), ReservationStatus.active()).isEmpty()) {
+            throw BusinessRuleException.conflict("ROOM_IN_USE",
+                    "A reservation is running in this room. Close it after the reservation ends.");
+        }
         room.close();
         return room;
     }
