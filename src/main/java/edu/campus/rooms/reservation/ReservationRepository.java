@@ -27,4 +27,6 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     List<Reservation> findByStartsAtGreaterThanEqualAndStartsAtLessThanOrderByStartsAtAscIdAsc(
             LocalDateTime from, LocalDateTime to);
+
+    List<Reservation> findByStatusOrderByStartsAtAscIdAsc(ReservationStatus status);
 }
