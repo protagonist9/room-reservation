@@ -76,11 +76,24 @@ class CancellationTest {
     }
 
     @Test
-    void cancellationEndsExactlyAtTheStart() throws Exception {
-        cancel(reservationOfStudent1(NOW.plusMinutes(1)).getId(), "student1", "STUDENT").andExpect(status().isOk());
-        cancel(reservationOfStudent1(NOW).getId(), "student1", "STUDENT")
+    void anAdministratorCanCancelUntilExactlyTheStart() throws Exception {
+        cancel(reservationOfStudent1(NOW.plusMinutes(1)).getId(), "admin", "ADMIN").andExpect(status().isOk());
+        cancel(reservationOfStudent1(NOW).getId(), "admin", "ADMIN")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ALREADY_STARTED"));
+    }
+
+    @Test
+    void onlyAnAdministratorCanCancelFromThirtyMinutesBeforeTheStart() throws Exception {
+        cancel(reservationOfStudent1(NOW.plusMinutes(31)).getId(), "student1", "STUDENT").andExpect(status().isOk());
+
+        Reservation late = reservationOfStudent1(NOW.plusMinutes(30));
+        cancel(late.getId(), "student1", "STUDENT")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TOO_LATE_TO_CANCEL"));
+        assertThat(late.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
+
+        cancel(late.getId(), "admin", "ADMIN").andExpect(status().isOk());
     }
 
     @Test
