@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import edu.campus.rooms.availability.AvailabilityService;
 import edu.campus.rooms.booking.BookingService;
 import edu.campus.rooms.reservation.Reservation;
+import edu.campus.rooms.reservation.ReservationRepository;
 import edu.campus.rooms.reservation.ReservationStatus;
 import edu.campus.rooms.reservation.TimeSlot;
 import edu.campus.rooms.room.RoomCategory;
@@ -50,6 +51,9 @@ class ClosedRoomTest {
     @Autowired
     RoomRepository rooms;
 
+    @Autowired
+    ReservationRepository reservations;
+
     @Test
     void aClosedRoomRefusesNewReservationsButKeepsExistingOnes() {
         Long room = rooms.findByCategoryOrderByNameAsc(RoomCategory.STUDY_ROOM).getFirst().getId();
@@ -67,6 +71,32 @@ class ClosedRoomTest {
         assertThat(bookings.book(room, "student2", LATER).getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
     }
 
+    @Test
+    void aRoomCannotBeClosedWhileAReservationIsRunning() {
+        assertClosingIsRefused(roomReserved(1, new TimeSlot(NOW.minusMinutes(30), NOW.plusMinutes(30))));
+        // The start instant already belongs to the reservation.
+        assertClosingIsRefused(roomReserved(2, new TimeSlot(NOW, NOW.plusHours(1))));
+    }
+
+    @Test
+    void aRoomCanBeClosedExactlyAtTheEndOfAReservation() {
+        Long room = roomReserved(1, new TimeSlot(NOW.minusHours(1), NOW));
+
+        assertThat(admin.closeRoom(room).isActive()).isFalse();
+    }
+
+    private Long roomReserved(long room, TimeSlot slot) {
+        reservations.saveAndFlush(
+                Reservation.confirmed(room, "student1", slot.start(), slot.end(), NOW.minusDays(1)));
+        return room;
+    }
+
+    private void assertClosingIsRefused(Long room) {
+        assertThatThrownBy(() -> admin.closeRoom(room))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.code()).isEqualTo("ROOM_IN_USE"));
+        assertThat(rooms.findById(room).orElseThrow().isActive()).isTrue();
+    }
     @Test
     void onlyAdministratorsCanOpenTheAdminPage() throws Exception {
         mvc.perform(get("/admin.html").with(user("admin").roles("ADMIN"))).andExpect(status().isOk());
