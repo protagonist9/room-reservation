@@ -19,6 +19,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     List<Reservation> findOverlapping(Long roomId, LocalDateTime from, LocalDateTime to,
             Collection<ReservationStatus> statuses);
 
+    /** Reservations of one user that are running or still to come. */
+    long countByUsernameAndStatusInAndEndsAtAfter(String username, Collection<ReservationStatus> statuses,
+            LocalDateTime now);
+
     List<Reservation> findByUsernameOrderByStartsAtAsc(String username);
 
     List<Reservation> findByStartsAtGreaterThanEqualAndStartsAtLessThanOrderByStartsAtAscIdAsc(
