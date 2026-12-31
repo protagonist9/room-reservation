@@ -19,7 +19,7 @@ The patches in `team/patches` contain tests and code that were prepared together
 | Tarık | SRL-12, late cancellation | | | | | |
 | Mert | SRL-13, quarter-hour grid | `ed78501` | `QuarterHourGridTest.timesOffTheGridAreRefused`: `Expecting code to raise a throwable.` | The code compiled and the application started, but a booking from 10:10 to 11:00 was accepted because no rule checked the minutes | `6db80ee` | None: the rule is one small class, and one helper already checks both the start and the end |
 | Sencer | SRL-14, no closing during use | | | | | |
-| Ahmet | SRL-15, one place at a time | | | | | |
+| Ahmet | SRL-15, one place at a time | `d1a15ac` | `OnePlaceAtATimeTest.anOverlapInAnotherRoomIsRefused`: `Expecting code to raise a throwable.` | The code compiled and the application started, but a booking from 10:30 to 11:30 in Room B was accepted for a student who held 10:00 to 11:00 in Room A, because no rule looked at other rooms | `6a292cd` | None: the rule is one small class that reuses `TimeSlot.overlaps` and existing repository methods |
 
 ## Fault injection
 
