@@ -49,6 +49,8 @@ public class BookingService {
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
-        return reservations.save(Reservation.confirmed(roomId, username, slot.start(), slot.end(), now));
+        return reservations.save(room.getCategory().isApprovalRequired()
+                ? Reservation.pending(roomId, username, slot.start(), slot.end(), now)
+                : Reservation.confirmed(roomId, username, slot.start(), slot.end(), now));
     }
 }

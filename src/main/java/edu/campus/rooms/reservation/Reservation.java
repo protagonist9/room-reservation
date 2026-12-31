@@ -45,6 +45,10 @@ public class Reservation {
 
     private LocalDateTime cancelledAt;
 
+    private String decidedBy;
+
+    private LocalDateTime decidedAt;
+
     @Version
     private long version;
 
@@ -64,6 +68,28 @@ public class Reservation {
     public static Reservation confirmed(Long roomId, String username, LocalDateTime startsAt, LocalDateTime endsAt,
             LocalDateTime createdAt) {
         return new Reservation(roomId, username, startsAt, endsAt, ReservationStatus.CONFIRMED, createdAt);
+    }
+
+    public static Reservation pending(Long roomId, String username, LocalDateTime startsAt, LocalDateTime endsAt,
+            LocalDateTime createdAt) {
+        return new Reservation(roomId, username, startsAt, endsAt, ReservationStatus.PENDING, createdAt);
+    }
+
+    public void approve(String decidedBy, LocalDateTime now) {
+        decide(ReservationStatus.CONFIRMED, decidedBy, now);
+    }
+
+    public void reject(String decidedBy, LocalDateTime now) {
+        decide(ReservationStatus.REJECTED, decidedBy, now);
+    }
+
+    private void decide(ReservationStatus decision, String decidedBy, LocalDateTime now) {
+        if (status != ReservationStatus.PENDING) {
+            throw BusinessRuleException.conflict("NOT_PENDING", "This reservation is not waiting for approval.");
+        }
+        this.status = decision;
+        this.decidedBy = decidedBy;
+        this.decidedAt = now;
     }
 
     public void cancel(String cancelledBy, LocalDateTime now) {
@@ -108,5 +134,13 @@ public class Reservation {
 
     public LocalDateTime getCancelledAt() {
         return cancelledAt;
+    }
+
+    public String getDecidedBy() {
+        return decidedBy;
+    }
+
+    public LocalDateTime getDecidedAt() {
+        return decidedAt;
     }
 }

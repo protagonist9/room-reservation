@@ -60,10 +60,12 @@ class BookingServiceTest {
     }
 
     @Test
-    void confirmsALaboratoryImmediately() {
-        Reservation saved = bookings.book(roomOf(RoomCategory.LABORATORY), "student1", minutes(0, 60));
+    void aLaboratoryWaitsForApprovalButHoldsTheSlot() {
+        Long lab = roomOf(RoomCategory.LABORATORY);
+        Reservation saved = bookings.book(lab, "student1", minutes(0, 60));
 
-        assertThat(saved.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
+        assertThat(saved.getStatus()).isEqualTo(ReservationStatus.PENDING);
+        assertRefused("SLOT_TAKEN", () -> bookings.book(lab, "student2", minutes(0, 60)));
     }
 
     @Test

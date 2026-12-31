@@ -4,12 +4,14 @@ import java.util.EnumSet;
 import java.util.Set;
 
 public enum ReservationStatus {
+    PENDING,
     CONFIRMED,
+    REJECTED,
     CANCELLED;
 
-    /** Statuses that keep the room occupied. */
+    /** Statuses that keep the room occupied. A pending request holds its slot. */
     public static Set<ReservationStatus> active() {
-        return EnumSet.of(CONFIRMED);
+        return EnumSet.of(PENDING, CONFIRMED);
     }
 
     public boolean isActive() {
