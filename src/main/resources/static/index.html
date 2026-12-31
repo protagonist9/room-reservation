@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reserve a room</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Study rooms and laboratories</h1>
+    <span id="user"></span>
+    <a id="admin-link" href="admin.html" hidden>Administration</a>
+    <button type="button" id="sign-out">Sign out</button>
+  </header>
+  <main>
+    <p id="message" role="status"></p>
+
+    <section>
+      <h2>Reserve a room</h2>
+      <form id="booking">
+        <label>Room <select id="room" required></select></label>
+        <label>Date <input id="date" type="date" required></label>
+        <label>From <input id="from" type="time" required></label>
+        <label>To <input id="to" type="time" required></label>
+        <button class="primary">Reserve</button>
+      </form>
+      <p>Free on this day: <strong id="free"></strong></p>
+    </section>
+
+    <section>
+      <h2>My reservations</h2>
+      <table>
+        <thead><tr><th>Room</th><th>Date</th><th>Time</th><th>Status</th><th></th></tr></thead>
+        <tbody id="mine"></tbody>
+      </table>
+      <p id="none" hidden>You have no reservations yet.</p>
+    </section>
+  </main>
+  <script src="api.js"></script>
+  <script src="student.js"></script>
+</body>
+</html>
