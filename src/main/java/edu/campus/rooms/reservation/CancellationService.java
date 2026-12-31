@@ -11,6 +11,8 @@ import edu.campus.rooms.shared.BusinessRuleException;
 @Service
 public class CancellationService {
 
+    private static final int STUDENT_DEADLINE_MINUTES = 30;
+
     private final ReservationRepository reservations;
     private final Clock clock;
 
@@ -28,7 +30,13 @@ public class CancellationService {
             throw BusinessRuleException.forbidden("NOT_YOUR_RESERVATION",
                     "Only the owner or an administrator can cancel a reservation.");
         }
-        reservation.cancel(username, LocalDateTime.now(clock));
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (!admin && !now.isBefore(reservation.getStartsAt().minusMinutes(STUDENT_DEADLINE_MINUTES))) {
+            throw BusinessRuleException.conflict("TOO_LATE_TO_CANCEL",
+                    "From %d minutes before the start, only an administrator can cancel."
+                            .formatted(STUDENT_DEADLINE_MINUTES));
+        }
+        reservation.cancel(username, now);
         return reservation;
     }
 }

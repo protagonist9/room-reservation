@@ -76,9 +76,9 @@ class CancellationTest {
     }
 
     @Test
-    void cancellationEndsExactlyAtTheStart() throws Exception {
-        cancel(reservationOfStudent1(NOW.plusMinutes(1)).getId(), "student1", "STUDENT").andExpect(status().isOk());
-        cancel(reservationOfStudent1(NOW).getId(), "student1", "STUDENT")
+    void anAdministratorCanCancelUntilExactlyTheStart() throws Exception {
+        cancel(reservationOfStudent1(NOW.plusMinutes(1)).getId(), "admin", "ADMIN").andExpect(status().isOk());
+        cancel(reservationOfStudent1(NOW).getId(), "admin", "ADMIN")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ALREADY_STARTED"));
     }
