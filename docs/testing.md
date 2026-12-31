@@ -17,7 +17,7 @@ The patches in `team/patches` contain tests and code that were prepared together
 |---|---|---|---|---|---|---|
 | Rafet | SRL-11, booking horizon | `82104e0` | `BookingHorizonTest.oneMinuteMoreIsRefused`: `Expecting code to raise a throwable.` | The code compiled and the application started, but a booking 14 days and one minute ahead was accepted because no rule limited the start | `f494bca` | None: the rule is one comparison in its own class, and merging it with another rule would mix two reasons to change |
 | Tarık | SRL-12, late cancellation | | | | | |
-| Mert | SRL-13, quarter-hour grid | | | | | |
+| Mert | SRL-13, quarter-hour grid | `ed78501` | `QuarterHourGridTest.timesOffTheGridAreRefused`: `Expecting code to raise a throwable.` | The code compiled and the application started, but a booking from 10:10 to 11:00 was accepted because no rule checked the minutes | `6db80ee` | None: the rule is one small class, and one helper already checks both the start and the end |
 | Sencer | SRL-14, no closing during use | | | | | |
 | Ahmet | SRL-15, one place at a time | | | | | |
 

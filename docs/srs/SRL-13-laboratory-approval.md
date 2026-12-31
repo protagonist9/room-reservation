@@ -4,6 +4,7 @@
 |---|---|---|---|---|---|---|
 | UR-06 | An administrator shall be able to approve or reject laboratory requests. | User / functional | CR-002, from the change challenge in the course brief | Should | UR-04 | `ApprovalTest` |
 | SR-14 | The system shall store a laboratory reservation as pending, keep its slot occupied, and confirm or reject it only by an administrator's decision. | System / functional, domain rule | CR-002 | Should | SR-03, SR-08, SR-09 | `ApprovalTest`, `BookingServiceTest` |
+| SR-17 | The system shall refuse a new reservation whose start or end is not exactly at :00, :15, :30 or :45. | System / functional, domain rule | Work item SRL-13, part 2 (issue #13) | Should | SR-09 | `QuarterHourGridTest` |
 
 ## What changes
 
@@ -56,5 +57,13 @@ sequenceDiagram
         API-->>A: 409 NOT_PENDING
     end
 ```
+
+## Acceptance criteria
+
+1. A laboratory booking is pending and holds its slot.
+2. Approval confirms the request, rejection frees the slot.
+3. A decision is final. A second one is refused with `NOT_PENDING`.
+4. Study rooms are still confirmed at once.
+5. A reservation from 10:15 is accepted. A start or an end at 10:10 is refused with `NOT_ON_GRID` and nothing is stored.
 
 **Decision to confirm with the client.** A pending request blocks the slot. The alternative, letting several students wait for one slot, would need a rule for choosing between them.
