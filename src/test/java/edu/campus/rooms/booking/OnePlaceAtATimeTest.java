@@ -89,6 +89,13 @@ class OnePlaceAtATimeTest {
     }
 
     @Test
+    void administratorsAreNotLimited() {
+        book(roomA, "admin", "10:00", "11:00");
+
+        assertThat(book(roomB, "admin", "10:30", "11:30").getId()).isNotNull();
+    }
+
+    @Test
     void onlyOneOfTwoSimultaneousRequestsForDifferentRoomsWins() throws Exception {
         CountDownLatch go = new CountDownLatch(1);
         List<String> outcomes = new ArrayList<>();
