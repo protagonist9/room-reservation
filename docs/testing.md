@@ -15,7 +15,7 @@ The patches in `team/patches` contain tests and code that were prepared together
 
 | Member | Work item and rule | Red commit | Failure output (short) | Why it showed missing behavior | Green commit | Refactoring, or why none |
 |---|---|---|---|---|---|---|
-| Rafet | SRL-11, booking horizon | | | | | |
+| Rafet | SRL-11, booking horizon | `82104e0` | `BookingHorizonTest.oneMinuteMoreIsRefused`: `Expecting code to raise a throwable.` | The code compiled and the application started, but a booking 14 days and one minute ahead was accepted because no rule limited the start | `f494bca` | None: the rule is one comparison in its own class, and merging it with another rule would mix two reasons to change. Test and code were written with AI assistance |
 | Tarık | SRL-12, late cancellation | | | | | |
 | Mert | SRL-13, quarter-hour grid | | | | | |
 | Sencer | SRL-14, no closing during use | | | | | |
