@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,9 +25,11 @@ import org.springframework.transaction.annotation.Transactional;
 import edu.campus.rooms.reservation.Reservation;
 import edu.campus.rooms.reservation.ReservationRepository;
 import edu.campus.rooms.room.RoomRepository;
+import edu.campus.rooms.shared.FixedClockConfig;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(FixedClockConfig.class)
 @Transactional
 @WithMockUser(username = "admin", roles = "ADMIN")
 class AdminControllerTest {
