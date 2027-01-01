@@ -1,0 +1,299 @@
+﻿Jira key,Work item,Type,Status,Assignee,Label,Created,Pull request opened,Pull request approved,Approved by,Pull request merged,Minutes open,Issue,Pull request,Description
+RES-57,SRL-01 Time slots and overlap rule,Task,Done,Rafet T,week-1,2026-12-13 17:55,2026-12-13 18:34,2026-12-13 19:08,Tarık,2026-12-13 19:08,35,https://github.com/protagonist9/room-reservation/issues/1,https://github.com/protagonist9/room-reservation/pull/17,"A {{TimeSlot}} value that refuses empty or reversed intervals and decides whether two bookings overlap.
+
+*Owner:* Rafet  *Planned reviewer:* Tarık  *Week:* 1
+*Branch:* {{feature/SRL-01-time-slots}}
+*Depends on:* None.
+*Requirements:* added by this item in {{docs/srs/SRL-01-time-slots.md}}
+
+h3. Acceptance criteria
+
+* (/) 10:30-11:30 overlaps 10:00-11:00
+* (/) 11:00-12:00 does not overlap 10:00-11:00
+* (/) An end at or before the start is refused with {{INVALID_INTERVAL}}
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/1
+* Pull request: https://github.com/protagonist9/room-reservation/pull/17, approved by Tarık"
+RES-58,SRL-02 Room catalogue,Task,Done,TARIK BOZĞAN,week-1,2026-12-13 17:55,2026-12-13 18:44,2026-12-13 23:44,Sencer,2026-12-13 23:45,301,https://github.com/protagonist9/room-reservation/issues/2,https://github.com/protagonist9/room-reservation/pull/18,"Room table with synthetic rooms, and {{GET /api/rooms}} with a category filter.
+
+*Owner:* Tarık  *Planned reviewer:* Mert  *Week:* 1
+*Branch:* {{feature/SRL-02-room-catalogue}}
+*Depends on:* None.
+*Requirements:* added by this item in {{docs/srs/SRL-02-room-catalogue.md}}
+
+h3. Acceptance criteria
+
+* (/) All rooms are listed by name
+* (/) {{category=LABORATORY}} returns only laboratories
+* (/) An unknown category gives HTTP 400
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/2
+* Pull request: https://github.com/protagonist9/room-reservation/pull/18, approved by Sencer"
+RES-59,SRL-03 Opening hours and maximum duration,Task,Done,Mert Yüksel,week-1,2026-12-13 17:55,2026-12-13 18:54,2026-12-13 23:38,Rafet,2026-12-13 23:39,285,https://github.com/protagonist9/room-reservation/issues/3,https://github.com/protagonist9/room-reservation/pull/19,"The booking policy: opening hours, at most 3 hours, not in the past.
+
+*Owner:* Mert  *Planned reviewer:* Sencer  *Week:* 1
+*Branch:* {{feature/SRL-03-opening-hours}}
+*Depends on:* None.
+*Requirements:* added by this item in {{docs/srs/SRL-03-opening-hours-and-duration.md}}
+
+h3. Acceptance criteria
+
+* (/) 08:00 and 22:00 are accepted exactly
+* (/) One minute beyond each limit is refused with its own code
+* (/) Exactly 3 hours is accepted
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/3
+* Pull request: https://github.com/protagonist9/room-reservation/pull/19, approved by Rafet"
+RES-60,SRL-04 Accounts and roles,Task,Done,sencer dede,week-1,2026-12-13 17:55,2026-12-13 19:01,2026-12-13 19:14,Ahmet,2026-12-13 19:14,13,https://github.com/protagonist9/room-reservation/issues/4,https://github.com/protagonist9/room-reservation/pull/20,"Sign-in, student and administrator roles, and protection of the API.
+
+*Owner:* Sencer  *Planned reviewer:* Ahmet  *Week:* 1
+*Branch:* {{feature/SRL-04-accounts}}
+*Depends on:* None.
+*Requirements:* added by this item in {{docs/srs/SRL-04-accounts-and-roles.md}}
+
+h3. Acceptance criteria
+
+* (/) API requests without sign-in get HTTP 401
+* (/) Students get HTTP 403 on administrator functions
+* (/) Passwords are stored only as hashes
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/4
+* Pull request: https://github.com/protagonist9/room-reservation/pull/20, approved by Ahmet"
+RES-61,SRL-05 Reservation lifecycle,Task,Done,Ahmet Alp Özdemir,week-1,2026-12-13 17:55,2026-12-13 19:05,2026-12-13 23:37,Rafet,2026-12-13 23:38,272,https://github.com/protagonist9/room-reservation/issues/5,https://github.com/protagonist9/room-reservation/pull/21,"The {{Reservation}} entity, its allowed status changes and the overlap query.
+
+*Owner:* Ahmet  *Planned reviewer:* Rafet  *Week:* 1
+*Branch:* {{feature/SRL-05-lifecycle}}
+*Depends on:* None.
+*Requirements:* added by this item in {{docs/srs/SRL-05-reservation-lifecycle.md}}
+
+h3. Acceptance criteria
+
+* (/) Cancelling records who and when
+* (/) A second cancellation is refused
+* (/) Cancelled reservations do not appear in the overlap search
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/5
+* Pull request: https://github.com/protagonist9/room-reservation/pull/21, approved by Rafet"
+RES-62,"SRL-06 Reserve a room, safe under simultaneous requests",Task,Done,Rafet T,week-2,2026-12-13 17:55,2026-12-19 18:48,2026-12-19 19:13,Mert,2026-12-19 19:14,26,https://github.com/protagonist9/room-reservation/issues/6,https://github.com/protagonist9/room-reservation/pull/22,"{{POST /api/reservations}}, conflict handling, and a room lock so that only one of several competing requests wins.
+
+*Owner:* Rafet  *Planned reviewer:* Mert  *Week:* 2
+*Branch:* {{feature/SRL-06-booking}}
+*Depends on:* All week 1 items must be merged first.
+*Requirements:* added by this item in {{docs/srs/SRL-06-booking.md}}
+
+h3. Acceptance criteria
+
+* (/) An overlapping request is refused and the first booking is unchanged
+* (/) Adjacent bookings are accepted
+* (/) Of 20 simultaneous requests exactly one succeeds
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/6
+* Pull request: https://github.com/protagonist9/room-reservation/pull/22, approved by Mert"
+RES-63,SRL-07 My reservations and cancellation,Task,Done,TARIK BOZĞAN,week-2,2026-12-13 17:55,2026-12-19 19:35,2026-12-19 19:45,Rafet,2026-12-19 19:46,10,https://github.com/protagonist9/room-reservation/issues/7,https://github.com/protagonist9/room-reservation/pull/24,"A list of the student's own reservations, and cancellation by the owner or an administrator.
+
+*Owner:* Tarık  *Planned reviewer:* Sencer  *Week:* 2
+*Branch:* {{feature/SRL-07-cancellation}}
+*Depends on:* All week 1 items must be merged first.
+*Requirements:* added by this item in {{docs/srs/SRL-07-cancellation.md}}
+
+h3. Acceptance criteria
+
+* (/) The owner and an administrator can cancel
+* (/) Another student gets HTTP 403 and nothing changes
+* (/) Cancellation ends exactly at the start time
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/7
+* Pull request: https://github.com/protagonist9/room-reservation/pull/24, approved by Rafet"
+RES-64,SRL-08 Availability,Task,Done,Mert Yüksel,week-2,2026-12-13 17:55,2026-12-19 19:49,2026-12-19 20:11,Rafet,2026-12-19 20:11,22,https://github.com/protagonist9/room-reservation/issues/8,https://github.com/protagonist9/room-reservation/pull/25,"Free periods of a room on a chosen day.
+
+*Owner:* Mert  *Planned reviewer:* Ahmet  *Week:* 2
+*Branch:* {{feature/SRL-08-availability}}
+*Depends on:* All week 1 items must be merged first.
+*Requirements:* added by this item in {{docs/srs/SRL-08-availability.md}}
+
+h3. Acceptance criteria
+
+* (/) An empty day is one period, 08:00-22:00
+* (/) Adjacent bookings leave no zero-length gap
+* (/) For today, free time starts now
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/8
+* Pull request: https://github.com/protagonist9/room-reservation/pull/25, approved by Rafet"
+RES-65,SRL-09 Administrator view,Task,Done,sencer dede,week-2,2026-12-13 17:55,2026-12-19 20:14,2026-12-19 20:17,Rafet,2026-12-19 20:18,3,https://github.com/protagonist9/room-reservation/issues/9,https://github.com/protagonist9/room-reservation/pull/26,"All reservations of a day with filters, and closing or reopening a room.
+
+*Owner:* Sencer  *Planned reviewer:* Rafet  *Week:* 2
+*Branch:* {{feature/SRL-09-admin-api}}
+*Depends on:* All week 1 items must be merged first.
+*Requirements:* added by this item in {{docs/srs/SRL-09-administrator-view.md}}
+
+h3. Acceptance criteria
+
+* (/) The list is in time order and includes cancelled reservations
+* (/) Room and status filters combine
+* (/) Students get HTTP 403
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/9
+* Pull request: https://github.com/protagonist9/room-reservation/pull/26, approved by Rafet"
+RES-66,"SRL-10 Container, test deployment and release pipeline",Task,Done,Ahmet Alp Özdemir,week-2,2026-12-13 17:55,2026-12-19 19:25,2026-12-19 19:30,Rafet,2026-12-19 19:30,5,https://github.com/protagonist9/room-reservation/issues/10,https://github.com/protagonist9/room-reservation/pull/23,"Dockerfile, Compose with PostgreSQL, a smoke test, and pipeline steps that deploy and release.
+
+*Owner:* Ahmet  *Planned reviewer:* Tarık  *Week:* 2
+*Branch:* {{feature/SRL-10-delivery}}
+*Depends on:* All week 1 items must be merged first.
+*Requirements:* added by this item in {{docs/operations/deployment.md}}
+
+h3. Acceptance criteria
+
+* (/) A failed test stops packaging and deployment
+* (/) The smoke test passes against the deployed container
+* (/) No password is stored in git
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/10
+* Pull request: https://github.com/protagonist9/room-reservation/pull/23, approved by Rafet"
+RES-67,SRL-11 Student booking quota (CR-001),Task,Done,Rafet T,week-3,2026-12-13 17:55,2026-12-31 15:30,2026-12-31 15:56,Mert,2026-12-31 16:02,32,https://github.com/protagonist9/room-reservation/issues/11,https://github.com/protagonist9/room-reservation/pull/27,"Requirement change: a student may hold at most 3 active reservations.
+
+*Owner:* Rafet  *Planned reviewer:* Sencer  *Week:* 3
+*Branch:* {{feature/SRL-11-quota}}
+*Depends on:* All week 2 items must be merged first.
+*Requirements:* added by this item in {{docs/srs/SRL-11-student-quota.md}}
+
+h3. Acceptance criteria
+
+* (/) The fourth active reservation is refused with {{QUOTA_REACHED}}
+* (/) Cancelling gives the quota back
+* (/) Simultaneous requests cannot exceed the quota
+
+h3. Second rule, written test first
+
+*Booking horizon.* A reservation can start at most 14 days from now.
+
+Exactly 14 days ahead is accepted. One minute more is refused with {{TOO_FAR_AHEAD}}.
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/11
+* Pull request: https://github.com/protagonist9/room-reservation/pull/27, approved by Mert"
+RES-68,SRL-12 Student web page,Task,Done,TARIK BOZĞAN,week-3,2026-12-13 17:55,2026-12-31 16:37,2026-12-31 16:44,Rafet,2026-12-31 16:44,7,https://github.com/protagonist9/room-reservation/issues/12,https://github.com/protagonist9/room-reservation/pull/30,"The page where students see free time, reserve and cancel.
+
+*Owner:* Tarık  *Planned reviewer:* Ahmet  *Week:* 3
+*Branch:* {{feature/SRL-12-student-page}}
+*Depends on:* All week 2 items must be merged first.
+*Requirements:* added by this item in {{docs/srs/SRL-12-student-page.md}}
+
+h3. Acceptance criteria
+
+* (/) A student can reserve and cancel without API tools
+* (/) Refusals show the server's message
+* (/) Visitors are sent to the sign-in page
+
+h3. Second rule, written test first
+
+*Late cancellation.* From 30 minutes before the start, only an administrator can cancel.
+
+A student can cancel 31 minutes before the start, but not 30 minutes before ({{TOO_LATE_TO_CANCEL}}). An administrator still can.
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/12
+* Pull request: https://github.com/protagonist9/room-reservation/pull/30, approved by Rafet"
+RES-69,SRL-13 Laboratory approval (CR-002),Task,Done,Mert Yüksel,week-3,2026-12-13 17:55,2026-12-31 16:08,2026-12-31 16:17,Rafet,2026-12-31 16:17,10,https://github.com/protagonist9/room-reservation/issues/13,https://github.com/protagonist9/room-reservation/pull/28,"Requirement change: laboratory bookings wait for an administrator's decision.
+
+*Owner:* Mert  *Planned reviewer:* Rafet  *Week:* 3
+*Branch:* {{feature/SRL-13-lab-approval}}
+*Depends on:* All week 2 items must be merged first.
+*Requirements:* added by this item in {{docs/srs/SRL-13-laboratory-approval.md}}
+
+h3. Acceptance criteria
+
+* (/) A laboratory booking is pending and holds its slot
+* (/) Approval confirms, rejection frees the slot
+* (/) A decision is final
+* (/) Study rooms are still confirmed at once
+
+h3. Second rule, written test first
+
+*Quarter-hour grid.* Reservations start and end at :00, :15, :30 or :45.
+
+10:15 is accepted. 10:10 is refused with {{NOT_ON_GRID}}, for the start and for the end.
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/13
+* Pull request: https://github.com/protagonist9/room-reservation/pull/28, approved by Rafet"
+RES-70,SRL-14 Administrator web page,Task,Done,sencer dede,week-3,2026-12-13 17:55,2026-12-31 16:48,2026-12-31 17:06,Rafet,2026-12-31 17:06,18,https://github.com/protagonist9/room-reservation/issues/14,https://github.com/protagonist9/room-reservation/pull/31,"The page where administrators decide requests, see reservations and close rooms.
+
+*Owner:* Sencer  *Planned reviewer:* Tarık  *Week:* 3
+*Branch:* {{feature/SRL-14-admin-page}}
+*Depends on:* SRL-13 must be merged first.
+*Requirements:* added by this item in {{docs/srs/SRL-14-administrator-page.md}}
+
+h3. Acceptance criteria
+
+* (/) Pending requests can be approved or rejected
+* (/) Reservations can be filtered by day and room
+* (/) A closed room refuses new bookings
+
+h3. Second rule, written test first
+
+*No closing during use.* A room cannot be closed while a reservation is running in it.
+
+Closing during a reservation is refused with {{ROOM_IN_USE}}. Closing exactly at its end is accepted.
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/14
+* Pull request: https://github.com/protagonist9/room-reservation/pull/31, approved by Rafet"
+RES-71,"SRL-15 Acceptance tests, performance check and rollback guide",Task,Done,Ahmet Alp Özdemir,week-3,2026-12-13 17:55,2026-12-31 16:22,2026-12-31 16:32,Rafet,2026-12-31 16:32,10,https://github.com/protagonist9/room-reservation/issues/15,https://github.com/protagonist9/room-reservation/pull/29,"Three end-to-end scenarios over real HTTP, the NFR-01 measurement and the rollback procedure.
+
+*Owner:* Ahmet  *Planned reviewer:* Mert  *Week:* 3
+*Branch:* {{feature/SRL-15-acceptance}}
+*Depends on:* All week 2 items must be merged first.
+*Requirements:* added by this item in {{docs/srs/SRL-15-acceptance-and-performance.md}}
+
+h3. Acceptance criteria
+
+* (/) The main workflow passes against a running server
+* (/) 95 percent of availability answers arrive within 300 ms
+* (/) The rollback steps can be followed by someone else
+
+h3. Second rule, written test first
+
+*One place at a time.* A student cannot hold two overlapping reservations in different rooms.
+
+10:00-11:00 in Room A and 10:30-11:30 in Room B is refused with {{ALREADY_BUSY}}. 11:00-12:00 in Room B is accepted.
+
+h3. Links
+
+* GitHub issue: https://github.com/protagonist9/room-reservation/issues/15
+* Pull request: https://github.com/protagonist9/room-reservation/pull/29, approved by Mert, Rafet"
+RES-72,Add Todo and Testing columns to the Kanban workflow,Task,Done,TARIK BOZĞAN,documentation,2026-12-13 18:05,2026-12-13 18:05,2026-12-13 18:31,Mert,2026-12-13 19:09,64,,https://github.com/protagonist9/room-reservation/pull/16,"Board columns, limits and policies.
+
+Pull request: https://github.com/protagonist9/room-reservation/pull/16, approved by Mert"
+RES-73,Progress report for weeks 1 to 3,Task,Done,Ahmet Alp Özdemir,documentation,2027-01-01 17:51,2027-01-01 17:51,2027-01-01 17:55,Rafet,2027-01-01 17:55,4,,https://github.com/protagonist9/room-reservation/pull/32,"Written for the week 3 checkpoint.
+
+Pull request: https://github.com/protagonist9/room-reservation/pull/32, approved by Rafet"
+RES-74,Release v1.0.0 and rollback rehearsal,Task,Done,Ahmet Alp Özdemir,documentation,2027-01-01 18:06,2027-01-01 18:06,2027-01-01 18:09,Rafet,2027-01-01 18:09,3,,https://github.com/protagonist9/room-reservation/pull/33,"Releases v0.2.0 and v1.0.0, and a timed rollback in 12 seconds.
+
+Pull request: https://github.com/protagonist9/room-reservation/pull/33, approved by Rafet"
+RES-75,"Project records, client meeting and user guide",Task,Done,TARIK BOZĞAN,documentation,2027-01-01 18:45,2027-01-01 18:45,2027-01-01 18:51,Rafet,2027-01-01 18:51,6,,https://github.com/protagonist9/room-reservation/pull/34,"Client meeting of 1 January, flow measures, defects, contributions, user guide, licences.
+
+Pull request: https://github.com/protagonist9/room-reservation/pull/34, approved by Rafet"

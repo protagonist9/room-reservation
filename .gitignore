@@ -16,3 +16,5 @@ target/
 accounts.txt
 
 switch-to*.bat
+jira-import.csv
+example_project.pdf
