@@ -5,9 +5,9 @@
 | UR-03 | A student shall be able to see and cancel their own reservations. | User / functional | Course brief, Topic 1 (cancellation) | Must | UR-05 | `CancellationTest` |
 | SR-10 | The system shall let only the owner or an administrator cancel a reservation, and only before it starts. | System / functional, domain rule | Course brief, Topic 1 (cancellation authority) | Must | SR-07, SR-08 | `CancellationTest` |
 
-**Conflict to settle with the client.** Students want to cancel at any time. The administrator wants rooms back early enough for others to use. The baseline allows cancellation until the start time.
+**Conflict, settled with the client on 1 January 2027.** Students want to cancel at any time. The administrator wants rooms back early enough for others to use. The baseline allowed cancellation until the start. Now students can cancel until 30 minutes before the start and administrators until the start (CR-003). The current decision table is in [SRL-12](SRL-12-student-page.md), the one below is the baseline.
 
-## Decision table
+## Decision table, baseline version
 
 | Owner or administrator | Still active | Before the start | Outcome |
 |---|---|---|---|

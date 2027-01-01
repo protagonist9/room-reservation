@@ -8,6 +8,8 @@
 
 ## State diagram, baseline version
 
+This is the first version. Since CR-002, laboratory requests can also be Pending and Rejected. The current diagram is in [SRL-13](SRL-13-laboratory-approval.md). Since CR-003, students can cancel only until 30 minutes before the start, see [SRL-12](SRL-12-student-page.md).
+
 ```mermaid
 stateDiagram-v2
     [*] --> Confirmed: reserve

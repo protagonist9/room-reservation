@@ -1,6 +1,6 @@
 # Software requirements
 
-Version 0.1, initial baseline. Each work item adds its requirements in its own file next to this one.
+Version 0.2, 1 January 2027, describes release v1.0.0. Version 0.1 was the initial baseline. Changes are in the [change log](../change-log.md). Each work item adds its requirements in its own file next to this one.
 
 ## Introduction
 
@@ -26,15 +26,15 @@ The client is **simulated**: the administrator of a university library that also
 
 | To be filled in by the team | |
 |---|---|
-| Person playing the client, and how to reach them | |
-| Independent reviewer of the requirements | |
+| Person playing the client, and how to reach them | Ahmet Pehlivanlar, through Rafet |
+| Independent reviewer of the requirements | Ahmet Pehlivanlar, on 1 January 2027 |
 
 ## Elicitation
 
 1. **Document analysis.** Course brief, Topic 1. Done. Result: the candidate requirements below.
-2. **Interview with the client.** To do in week 1. Record date, participants, answers and decisions in [evidence-index.md](../evidence-index.md).
+2. **Interview with the client.** Done on 1 January 2027, later than planned (week 1). Answers and decisions are in the [meeting record](../meetings/2027-01-01-client-meeting.md).
 
-Questions for the interview:
+Questions asked:
 
 1. May one booking start exactly when another ends?
 2. Are 08:00–22:00 and at most 3 hours right, for laboratories too?
@@ -46,27 +46,44 @@ Questions for the interview:
 
 Full records with rationale, criteria and tests are in the file of each work item.
 
-| ID | Short form | Work item | Status |
-|---|---|---|---|
-| UR-01, SR-11 | See free time | SRL-08 | Proposed |
-| UR-02, SR-09, NFR-02 | Reserve a room, one winner | SRL-06 | Proposed |
-| UR-03, SR-10 | See and cancel own reservations | SRL-07 | Proposed |
-| UR-04, SR-12 | Administrator view, close rooms | SRL-09, SRL-14 | Proposed |
-| UR-05, SR-07 | Sign-in and roles | SRL-04 | Proposed |
-| UR-06, SR-14 | Laboratory approval | SRL-13 | Proposed, CR-002 |
-| SR-01, SR-02 | Interval and overlap rule | SRL-01 | Proposed |
-| SR-03 | Room catalogue | SRL-02 | Proposed |
-| SR-04, SR-05, SR-06 | Opening hours, duration, not in the past | SRL-03 | Proposed |
-| SR-08 | Reservation lifecycle | SRL-05 | Proposed |
-| SR-13 | Student quota | SRL-11 | Proposed, CR-001 |
-| NFR-01 | Availability p95 at most 300 ms | SRL-15 | Proposed |
-| NFR-03 | At least 80 percent line coverage, all code except the start class | Build | Proposed |
-| NFR-04 | 4 of 5 new users succeed within 3 minutes | SRL-12 | Proposed |
-| NFR-05 | Rollback within 5 minutes | SRL-10, SRL-15 | Proposed |
-| OR-01 | Every change is reviewed by another member | Branch rule | Proposed |
-| OR-02 | Every change is built and tested automatically | SRL-10 | Proposed |
+| ID | Short form | Work item | Version | Status |
+|---|---|---|---|---|
+| UR-01 | See free time | SRL-08, SRL-12 | 1 | Verified by automated tests and a team check |
+| UR-02 | Reserve a room | SRL-06, SRL-12 | 1 | Verified by automated tests and a team check |
+| UR-03 | See and cancel own reservations | SRL-07, SRL-12 | 1 | Verified by automated tests and a team check |
+| UR-04 | Administrator view, close rooms | SRL-09, SRL-14 | 1 | Verified in the walkthrough, CR-005 deferred |
+| UR-05 | Sign-in | SRL-04 | 1 | Implemented |
+| UR-06 | Decide laboratory requests | SRL-13, SRL-14 | 1 | Verified in the walkthrough, CR-007 deferred |
+| SR-01, SR-02 | Interval and overlap rule | SRL-01, SRL-06 | 1 | Verified |
+| SR-03 | Room catalogue | SRL-02 | 1 | Verified |
+| SR-04, SR-05, SR-06 | Opening hours, duration, not in the past | SRL-03 | 1 | Verified |
+| SR-07 | Roles and access | SRL-04 | 1 | Verified |
+| SR-08 | Reservation lifecycle | SRL-05, SRL-13 | 2, CR-002 added Pending and Rejected | Verified |
+| SR-09 | One winner for simultaneous requests | SRL-06 | 1 | Verified |
+| SR-10 | Who can cancel, and until when | SRL-07, SRL-12 | 2, limited by SR-19 | Verified |
+| SR-11 | Free periods of a room | SRL-08 | 1 | Verified |
+| SR-12 | Administrator list, closed rooms | SRL-09, SRL-14 | 2, SRL-14 added the effect of closing | Verified |
+| SR-13 | Student quota | SRL-11 | 1 | Verified |
+| SR-14 | Laboratory approval | SRL-13 | 1 | Verified, CR-007 and CR-008 deferred |
+| SR-15 | Every refusal has a stable code | Project setup | 1 | Verified |
+| SR-16 | Start at most 14 days ahead | SRL-11 | 1 | Verified |
+| SR-17 | Quarter-hour grid | SRL-13 | 1 | Verified |
+| SR-18 | One place at a time | SRL-15 | 1 | Verified |
+| SR-19 | No late cancellation by students | SRL-12 | 1 | Verified, CR-004 deferred |
+| SR-20 | No closing during use | SRL-14 | 1 | Verified, CR-006 deferred |
+| NFR-01 | Availability p95 at most 300 ms | SRL-15 | 1 | Verified, 39 ms |
+| NFR-02 | 20 simultaneous requests, 1 reservation | SRL-06 | 1 | Verified |
+| NFR-03 | At least 80 percent line coverage, all code except the start class | Build | 1 | Verified, 98.6 percent |
+| NFR-04 | 4 of 5 new users succeed within 3 minutes | SRL-12 | 1 | Checked by the team without problems, time not measured |
+| NFR-05 | Rollback within 5 minutes | SRL-10, SRL-15 | 1 | Verified, 12 seconds |
+| OR-01 | Every change is reviewed by another member | Branch rule | 1 | Implemented |
+| OR-02 | Every change is built and tested automatically | SRL-10 | 1 | Verified |
 
-Status values: Proposed, Approved (by the client), Implemented, Verified.
+**Status.** Proposed: written down. Implemented: in the product. Verified: the test or measurement named in its record passes. UR-04 and UR-06 were checked in the client walkthrough. UR-01 to UR-03 were checked by the team on the student page.
+
+**Approval.** On 1 January 2027 the client accepted SR-02, SR-12 to SR-14 and SR-16 to SR-19, and SR-04 and SR-05 for study rooms. For SR-20 the client wants an emergency option, which is deferred (CR-006). The other requirements were not reviewed.
+
+**Version.** 1 is the first merged text. A higher number means the rule was changed later.
 
 ## Use cases
 
@@ -124,7 +141,7 @@ flowchart LR
 | Risk | Likelihood | Impact | Mitigation | Owner |
 |---|---|---|---|---|
 | Two bookings for one slot | Medium | High | Lock and concurrency test (SRL-06) | Rafet |
-| Nobody plays the client in time | Medium | High | Agree on a person and a weekly time in week 1 | Tarık |
+| Nobody plays the client in time. It happened: the first meeting was on 1 January, not in week 1 | Medium | High | Agree on a date for the next meeting at the end of each one | Tarık |
 | Members cannot explain applied patches | High | High | Review questions, defense question per item, own TDD cycle | Everyone |
 | A late item blocks the next week | Medium | Medium | Work-in-progress limits; finish before starting | Mert |
 | The deployment works only on one computer | Medium | Medium | Independent setup attempt in week 2 | Ahmet |

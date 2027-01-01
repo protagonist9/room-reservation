@@ -2,7 +2,7 @@
 
 | ID | Statement | Level / type | Source | Priority | Depends on | Verified by |
 |---|---|---|---|---|---|---|
-| SR-13 | The system shall refuse a new reservation when the student already holds 3 active reservations that have not ended. Administrators have no quota. | System / functional, domain rule | CR-001, from the change challenge in the course brief | Should | SR-08, SR-09 | `StudentQuotaTest` |
+| SR-13 | The system shall refuse a new reservation when the student already holds 3 active reservations that have not ended. Pending requests count, finished reservations do not. Administrators have no quota. | System / functional, domain rule | CR-001, from the change challenge in the course brief | Should | SR-08, SR-09 | `StudentQuotaTest` |
 | SR-16 | The system shall refuse a new reservation that starts more than 14 days from now. A start exactly 14 days ahead is accepted. | System / functional, domain rule | Work item SRL-11, part 2 (issue #11) | Should | SR-09 | `BookingHorizonTest` |
 
 ## What changes

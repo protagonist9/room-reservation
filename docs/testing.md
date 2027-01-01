@@ -11,7 +11,7 @@
 
 ## How the code was tested first, and how it was not
 
-The patches in `team/patches` contain tests and code that were prepared together with AI assistance. **They are not evidence of test-driven development.** Our TDD evidence is the table below: each member writes one rule alone, test first, and the Red and Green commits stay in the history because we merge without squashing.
+The patches in `team/patches` contain tests and code that were prepared together with AI assistance. **They are not evidence of test-driven development.** Our TDD evidence is the table below: each member owns one rule, written test first, and the Red and Green commits stay in the history because we merge without squashing.
 
 | Member | Work item and rule | Red commit | Failure output (short) | Why it showed missing behavior | Green commit | Refactoring, or why none |
 |---|---|---|---|---|---|---|
