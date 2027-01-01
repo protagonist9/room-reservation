@@ -16,7 +16,9 @@
 | Action | 1. Check interval, opening hours, duration. 2. Lock the room. 3. Check the room is open. 4. Run the additional booking rules. 5. Check for overlap. 6. Store the reservation |
 | Output | The new reservation, HTTP 201 |
 | Postcondition | One more active reservation, or nothing changed if any check failed |
-| Errors | `INVALID_INTERVAL`, `START_IN_PAST`, `OUTSIDE_OPENING_HOURS`, `DURATION_TOO_LONG` (400), `ROOM_NOT_FOUND` (404), `ROOM_CLOSED`, `SLOT_TAKEN` (409) |
+| Errors | `INVALID_INTERVAL`, `START_IN_PAST`, `OUTSIDE_OPENING_HOURS`, `DURATION_TOO_LONG`, `NOT_ON_GRID`, `TOO_FAR_AHEAD` (400), `ROOM_NOT_FOUND` (404), `ROOM_CLOSED`, `SLOT_TAKEN`, `QUOTA_REACHED`, `ALREADY_BUSY` (409) |
+
+The additional booking rules in step 4 were added later: quota and 14 days ([SRL-11](SRL-11-student-quota.md)), quarter-hour grid ([SRL-13](SRL-13-laboratory-approval.md)) and one place at a time ([SRL-15](SRL-15-acceptance-and-performance.md)).
 
 ## Scenario: two students want the same room
 
@@ -51,7 +53,7 @@ sequenceDiagram
 
 ## Acceptance criteria
 
-1. A free room is reserved and confirmed.
+1. A free study room is reserved and confirmed. A laboratory is reserved and waits for approval (CR-002).
 2. With a booking from 10:00 to 11:00, a request for 10:30–11:30 is refused, the first booking is unchanged and nothing new is stored.
 3. A request for 11:00–12:00 is accepted.
 4. After cancellation the same time can be reserved again.

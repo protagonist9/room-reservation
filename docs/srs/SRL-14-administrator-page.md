@@ -30,7 +30,7 @@ Acceptance criteria:
 1. Closing during a reservation is refused with `ROOM_IN_USE` and the room stays open.
 2. Closing exactly at the end of a reservation is accepted.
 
-**Decision to confirm with the client.** A pending laboratory request counts as active, as everywhere else in the system. If its start has passed without a decision, the administrator rejects it first and can then close the room.
+**Known limitation, CR-008 is deferred.** A pending laboratory request counts as active, as everywhere else in the system. If its start has passed without a decision, the administrator rejects it first and can then close the room.
 
 ## Client walkthrough
 
@@ -42,4 +42,8 @@ Let the client, or the person playing the client, do these steps. Write down the
 
 | Date | Participant and role | Finding | Decision |
 |---|---|---|---|
-| | | | |
+| 2027-01-01 | Ahmet Pehlivanlar, client | Step 1 done, easy. Wants a "Tomorrow" button | Logged as CR-012 |
+| 2027-01-01 | Ahmet Pehlivanlar, client | Step 2 done, one click each. Too little information about the request, no reason for a rejection | Logged as CR-012 and CR-007 |
+| 2027-01-01 | Ahmet Pehlivanlar, client | Step 3 done, but closing gives no confirmation and no warning about a reservation for the next day | Logged as CR-005, the client's first priority |
+
+Details are in the [meeting record](../meetings/2027-01-01-client-meeting.md).

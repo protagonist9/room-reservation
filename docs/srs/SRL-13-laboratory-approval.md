@@ -66,4 +66,4 @@ sequenceDiagram
 4. Study rooms are still confirmed at once.
 5. A reservation from 10:15 is accepted. A start or an end at 10:10 is refused with `NOT_ON_GRID` and nothing is stored.
 
-**Decision to confirm with the client.** A pending request blocks the slot. The alternative, letting several students wait for one slot, would need a rule for choosing between them.
+**Confirmed by the client on 1 January 2027.** A pending request blocks the slot. The client also wants undecided requests to expire, which is deferred (CR-008). The alternative, letting several students wait for one slot, would need a rule for choosing between them.

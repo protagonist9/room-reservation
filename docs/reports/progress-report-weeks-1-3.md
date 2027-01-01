@@ -1,7 +1,7 @@
 # Integrated progress report, weeks 1–3
 
 **Study Room and Laboratory Reservation** · Team: Rafet, Tarık, Mert, Sencer, Ahmet · Method: Kanban
-Status on 1 January 2027, revision `b64598c` of `main`. Weeks are counted from the first commit on 13 December 2026.
+Status on 1 January 2027, revision `b64598c` of `main`. Weeks 1 to 3 in the tables are the weeks of our work plan. By the calendar, counted from the first commit on 13 December 2026, the items of plan week 2 were merged on the last day of project week 1.
 
 ## Summary
 
@@ -11,7 +11,7 @@ The product is ahead of the six-week schedule. Evidence that needs people outsid
 
 ## What was done
 
-| Week | Merged | Items | Tests on `main` |
+| Plan week | Merged | Items | Tests on `main` |
 |---|---|---|---|
 | 1 | 13 December | SRL-01 time slots, SRL-02 rooms, SRL-03 opening hours, SRL-04 accounts, SRL-05 lifecycle | 37 |
 | 2 | 19 December | SRL-06 booking, SRL-07 cancellation, SRL-08 availability, SRL-09 administrator view, SRL-10 delivery | 67 |
@@ -100,7 +100,7 @@ A failed test stops the packaging and deployment steps. `main` accepts a change 
 
 Times run from opening a pull request to merging it. Board times are not included yet.
 
-| Week | Merged items | Average open time | Most pull requests open at once |
+| Plan week | Merged items | Average open time | Most pull requests open at once |
 |---|---|---|---|
 | 1 | 5 | 3.0 hours | 6 |
 | 2 | 5 | 0.2 hours | 1 |
