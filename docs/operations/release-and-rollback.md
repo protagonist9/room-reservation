@@ -65,4 +65,4 @@ docker compose exec db psql -U rooms -v ON_ERROR_STOP=1 -1 -f /tmp/backup.sql
 
 | Date | From | To | Start | End | Smoke test | Done by |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| 2027-01-01 | v1.0.0 | v0.2.0 | 18:05:44 | 18:05:56 | Passed | Ahmet |

@@ -10,7 +10,7 @@ Empty cells are work still to do. Fill them only with things that happened.
 | TDD and fault injection | [testing.md](testing.md) |
 | Flow measures and improvements | [kanban.md](kanban.md) |
 | CI history, including one failed run and its correction | |
-| Final release tag and commit | |
+| Final release tag and commit | [v1.0.0](https://github.com/protagonist9/room-reservation/releases/tag/v1.0.0), commit `ef7e64d` |
 
 ## Client and review meetings
 
