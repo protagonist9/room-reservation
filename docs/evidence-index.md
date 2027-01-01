@@ -4,7 +4,8 @@ Empty cells are work still to do. Fill them only with things that happened.
 
 | Evidence | Where |
 |---|---|
-| Repository and board | [Repository](https://github.com/protagonist9/room-reservation), [issues](https://github.com/protagonist9/room-reservation/issues?q=is%3Aissue), [board](https://github.com/protagonist9/room-reservation/projects) |
+| Repository and work items | [Repository](https://github.com/protagonist9/room-reservation), [issues](https://github.com/protagonist9/room-reservation/issues?q=is%3Aissue) |
+| Jira board and work items | [Board](https://rafettaskindev.atlassian.net/jira/software/projects/RES/boards/2), by invitation. [Jira export](jira/work-items.csv) |
 | Requirements and diagrams | [docs/srs](srs/README.md) |
 | Requirement changes | [change-log.md](change-log.md) |
 | Client feedback and acceptance | [Meeting of 1 January 2027](meetings/2027-01-01-client-meeting.md) |
